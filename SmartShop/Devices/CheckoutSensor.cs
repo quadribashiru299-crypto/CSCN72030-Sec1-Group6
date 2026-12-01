@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using SmartShop.Core;
 using SmartShop.Models;
@@ -15,7 +14,7 @@ namespace SmartShop.Devices
     /// </summary>
     /// <remarks>
     /// File format (docs/simulation-file-format.md, one record per line):
-    /// <c>timestamp|CheckoutSensor|value|count|label</c>.
+    /// <c>CheckoutSensor|value|count</c> — exactly three fields, no timestamp.
     /// Blank lines and lines starting with '#' are skipped.
     /// </remarks>
     public class CheckoutSensor : Sensor
@@ -163,28 +162,13 @@ namespace SmartShop.Devices
             return records;
         }
 
-        /// <summary>Returns the reading in a record, or null if the record is malformed.</summary>
+        /// <summary>
+        /// Returns the reading in a record (a single number), or null if the record is
+        /// not a number, including the old <c>device|value|unit</c> layout.
+        /// </summary>
         private static double? TryParseRecord(string record)
         {
-            string[] fields = record.Split('|');
-            if (fields.Length < 4)
-            {
-                return null;
-            }
-
-            bool hasTimestamp = DateTime.TryParse(
-                fields[0].Trim(),
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
-                out _);
-            bool isThisSensor = string.Equals(fields[1].Trim(), SensorKey, StringComparison.OrdinalIgnoreCase);
-            bool hasValue = double.TryParse(
-                fields[2].Trim(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out double value);
-
-            return hasTimestamp && isThisSensor && hasValue ? value : null;
+            return SimulationRecord.TryParseValue(record, out double value) ? value : null;
         }
 
         private void MarkUnavailable(string reason)

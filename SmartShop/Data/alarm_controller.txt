@@ -1,5 +1,6 @@
-# Format: device|value|unit
+# SmartShop AlarmController looped simulation data (bool: 1 = on, 0 = off)
+# Format: one reading per line (a single number); comment lines start with #
 # 0 = Inactive, 1 = Active
-AlarmController|0|bool
-AlarmController|1|bool
-AlarmController|0|bool
+0
+1
+0

@@ -1,5 +1,6 @@
-# Format: device|value|unit
-SmokeDetector|0|ppm
-SmokeDetector|25|ppm
-SmokeDetector|50|ppm
-SmokeDetector|10|ppm
+# SmartShop SmokeDetector looped simulation data (ppm)
+# Format: one reading per line (a single number); comment lines start with #
+0
+25
+50
+10

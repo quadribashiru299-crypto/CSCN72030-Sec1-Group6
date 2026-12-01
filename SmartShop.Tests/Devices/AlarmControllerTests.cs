@@ -5,8 +5,8 @@ namespace SmartShop.Tests.Devices;
 
 public class AlarmControllerTests
 {
-    private const string InactiveRecord = "AlarmController|0|bool";
-    private const string ActiveRecord = "AlarmController|1|bool";
+    private const string InactiveRecord = "0";
+    private const string ActiveRecord = "1";
 
     [Fact]
     public void ReadData_UsesCurrentUtcTimeAndLoopsAfterTheLastRecord()
@@ -36,7 +36,7 @@ public class AlarmControllerTests
     [Fact]
     public void ReadData_RetainsLastConfirmedStateWhenFeedbackIsInvalid()
     {
-        using var data = new TempDataFile(ActiveRecord, "AlarmController|2|bool");
+        using var data = new TempDataFile(ActiveRecord, "2");
         var alarm = new AlarmController(data.Path);
         alarm.ReadData();
         DateTime lastValidTimestamp = alarm.LastUpdated;
