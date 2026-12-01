@@ -13,7 +13,7 @@ namespace SmartShop.Devices
     {
         public const string SensorKey = "StoreTemperatureSensor";
         public const int DefaultDeviceId = 1;
-        public const string DefaultUnit = "°C";
+        public const string DefaultUnit = C";
         public const string DefaultDeviceName = "Store Temperature";
 
         public const double DefaultLowCritical = 16.0;
