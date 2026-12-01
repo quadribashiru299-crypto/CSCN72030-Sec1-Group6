@@ -1,5 +1,6 @@
-# Format: device|value|unit
-ShockSensor|0.1|g
-ShockSensor|1.0|g
-ShockSensor|2.2|g
-ShockSensor|0.2|g
+# SmartShop ShockSensor looped simulation data (g)
+# Format: one reading per line (a single number); comment lines start with #
+0.1
+1.0
+2.2
+0.2

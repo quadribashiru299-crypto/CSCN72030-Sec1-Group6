@@ -45,9 +45,9 @@ namespace SmartShop.Tests.Core
             // Arrange
             using var data = new TempDataFile(
                 "# Stub sensor looped simulation data",
-                "StubSensor|4|C",
-                "StubSensor|9|C",
-                "StubSensor|1|C");
+                "4",
+                "9",
+                "1");
 
             var sensor = new StubSensor(data.Path);
 
@@ -70,7 +70,7 @@ namespace SmartShop.Tests.Core
         {
             // Arrange
             using var data = new TempDataFile(
-                "StubSensor|4|C");
+                "4");
 
             var sensor = new StubSensor(data.Path);
 
@@ -102,11 +102,11 @@ namespace SmartShop.Tests.Core
         }
 
         [Fact]
-        public void RecordsForAnotherSensor_AreRejected()
+        public void OldPipeFormatRecords_AreRejected()
         {
-            // Arrange
+            // Arrange: the retired device|value|unit layout is no longer a valid record.
             using var data = new TempDataFile(
-                "ShelfStockSensor|42|count");
+                "StubSensor|4|C");
 
             var sensor = new StubSensor(data.Path);
 
@@ -120,11 +120,11 @@ namespace SmartShop.Tests.Core
         }
 
         [Fact]
-        public void RecordWithExtraField_IsRejected()
+        public void RecordWithExtraText_IsRejected()
         {
-            // Arrange: one more pipe-separated field than the three-field contract.
+            // Arrange: a record must be only the number, with nothing after it.
             using var data = new TempDataFile(
-                "StubSensor|4|C|Stub");
+                "4 C");
 
             var sensor = new StubSensor(data.Path);
 
@@ -142,8 +142,8 @@ namespace SmartShop.Tests.Core
         {
             // Arrange
             using var data = new TempDataFile(
-                "StubSensor|4|C",
-                "StubSensor|n/a|C");
+                "4",
+                "n/a");
 
             var sensor = new StubSensor(data.Path);
 
@@ -167,9 +167,9 @@ namespace SmartShop.Tests.Core
             using var data = new TempDataFile(
                 "# header",
                 "",
-                "StubSensor|5|C",
+                "5",
                 "# another comment",
-                "StubSensor|6|C");
+                "6");
 
             var sensor = new StubSensor(data.Path);
 

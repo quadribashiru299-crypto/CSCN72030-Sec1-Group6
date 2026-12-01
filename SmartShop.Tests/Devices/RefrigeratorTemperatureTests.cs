@@ -13,7 +13,7 @@ namespace SmartShop.Tests.Devices
 
             for (int i = 0; i < values.Length; i++)
             {
-                lines[i] = $"RefrigeratorTemperature|{values[i]}|C";
+                lines[i] = $"{values[i]}";
             }
 
             return new TempDataFile(lines);
@@ -131,9 +131,9 @@ namespace SmartShop.Tests.Devices
         }
 
         [Fact]
-        public void RecordForAnotherDevice_IsRejected()
+        public void OldPipeFormatRecord_IsRejected()
         {
-            using var file = new TempDataFile("ShelfStockSensor|40|count");
+            using var file = new TempDataFile("RefrigeratorTemperature|4|C");
             var sensor = new RefrigeratorTemperature(file.Path);
 
             sensor.ReadData();
