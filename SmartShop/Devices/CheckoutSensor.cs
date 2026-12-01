@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using SmartShop.Core;
 using SmartShop.Models;
@@ -164,27 +163,12 @@ namespace SmartShop.Devices
         }
 
         /// <summary>
-        /// Returns the reading in a <c>device|value|unit</c> record, or null if the record
-        /// is malformed: not exactly three fields, another device's key, a unit other than
-        /// <see cref="DefaultUnit"/>, or a value that is not a number.
+        /// Returns the reading in a record (a single number), or null if the record is
+        /// not a number, including the old <c>device|value|unit</c> layout.
         /// </summary>
         private static double? TryParseRecord(string record)
         {
-            string[] fields = record.Split('|');
-            if (fields.Length != 3)
-            {
-                return null;
-            }
-
-            bool isThisSensor = string.Equals(fields[0].Trim(), SensorKey, StringComparison.OrdinalIgnoreCase);
-            bool hasExpectedUnit = string.Equals(fields[2].Trim(), DefaultUnit, StringComparison.OrdinalIgnoreCase);
-            bool hasValue = double.TryParse(
-                fields[1].Trim(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out double value);
-
-            return isThisSensor && hasExpectedUnit && hasValue ? value : null;
+            return SimulationRecord.TryParseValue(record, out double value) ? value : null;
         }
 
         private void MarkUnavailable(string reason)

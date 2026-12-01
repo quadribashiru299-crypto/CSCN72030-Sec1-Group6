@@ -1,6 +1,5 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using SmartShop.Models;
 using SmartShop.Services;
@@ -31,8 +30,8 @@ namespace SmartShop.Core
         protected string? SimulationFilePath { get; set; }
 
         /// <summary>
-        /// Second field of the simulation record that identifies this sensor.
-        /// Defaults to the concrete class name (e.g. ShelfStockSensor).
+        /// Name used in simulation error messages. Defaults to the concrete class
+        /// name (e.g. ShelfStockSensor).
         /// </summary>
         protected virtual string SimulationKey => GetType().Name;
 
@@ -122,7 +121,7 @@ namespace SmartShop.Core
         }
 
         /// <summary>
-        /// Returns the next non-comment, non-blank record belonging to this
+        /// Returns the next non-comment, non-blank record for this
         /// sensor, or null when the file cannot be read or holds no record.
         /// </summary>
         private string? NextSimulationRecord()
@@ -174,36 +173,12 @@ namespace SmartShop.Core
         }
 
         /// <summary>
-        /// Splits "key|value|unit" and returns the numeric value only when the key
-        /// matches this sensor, the record holds exactly three fields and the
-        /// value is numeric.
+        /// A record is a single number (the reading). Anything else, including the
+        /// old "key|value|unit" layout, is rejected.
         /// </summary>
-        private double? ParseValue(string record)
+        private static double? ParseValue(string record)
         {
-            string[] fields = record.Split('|');
-
-            if (fields.Length != 3)
-            {
-                return null;
-            }
-
-            bool isThisSensor = string.Equals(
-                fields[0].Trim(),
-                SimulationKey,
-                StringComparison.OrdinalIgnoreCase);
-
-            if (!isThisSensor)
-            {
-                return null;
-            }
-
-            return double.TryParse(
-                fields[1].Trim(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out double value)
-                ? value
-                : null;
+            return SimulationRecord.TryParseValue(record, out double value) ? value : null;
         }
 
         /// <summary>

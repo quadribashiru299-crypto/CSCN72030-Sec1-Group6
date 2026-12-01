@@ -1,25 +1,25 @@
 # SmartShop CheckoutSensor looped simulation data (REQ-SYS-010 / REQ-TEL-006)
-# Format: device|value|unit  (docs/simulation-file-format.md)
+# Format: one reading per line (a single number); comment lines start with #
 # value = customers being served or waiting at the self-checkout lanes
 # Default thresholds: Warning >= 6, Critical >= 9 (configurable)
 # Sequence rises Normal -> Warning -> Critical, falls back to Normal, then loops.
-CheckoutSensor|1|count
-CheckoutSensor|2|count
-CheckoutSensor|2|count
-CheckoutSensor|3|count
-CheckoutSensor|4|count
-CheckoutSensor|3|count
-CheckoutSensor|5|count
-CheckoutSensor|6|count
-CheckoutSensor|7|count
-CheckoutSensor|6|count
-CheckoutSensor|8|count
-CheckoutSensor|9|count
-CheckoutSensor|10|count
-CheckoutSensor|8|count
-CheckoutSensor|6|count
-CheckoutSensor|5|count
-CheckoutSensor|4|count
-CheckoutSensor|3|count
-CheckoutSensor|2|count
-CheckoutSensor|1|count
+1
+2
+2
+3
+4
+3
+5
+6
+7
+6
+8
+9
+10
+8
+6
+5
+4
+3
+2
+1

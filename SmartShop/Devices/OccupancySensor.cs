@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using SmartShop.Core;
 using SmartShop.Models;
@@ -126,31 +125,7 @@ namespace SmartShop.Devices
 
         private static double? TryParseRecord(string record)
         {
-            string[] fields = record.Split('|');
-
-            if (fields.Length < 3)
-            {
-                return null;
-            }
-
-            bool isOccupancySensor = string.Equals(
-                fields[0].Trim(),
-                SensorKey,
-                StringComparison.OrdinalIgnoreCase);
-
-            bool hasValue = double.TryParse(
-                fields[1].Trim(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out double value);
-
-            string unit = fields[2].Trim();
-            bool validUnit = string.Equals(unit, "count", StringComparison.OrdinalIgnoreCase)
-                             || string.Equals(unit, "people", StringComparison.OrdinalIgnoreCase);
-
-            return isOccupancySensor && hasValue && validUnit
-                ? value
-                : null;
+            return SimulationRecord.TryParseValue(record, out double value) ? value : null;
         }
 
         private void MarkUnavailable(string reason)

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using SmartShop.Core;
 using SmartShop.Models;
@@ -201,25 +200,7 @@ namespace SmartShop.Devices
 
         private static string? TryParseRecord(string record)
         {
-            string[] fields = record.Split('|');
-
-            if (fields.Length < 3)
-            {
-                return null;
-            }
-
-            bool isEntranceLock = string.Equals(
-                fields[0].Trim(),
-                DeviceKey,
-                StringComparison.OrdinalIgnoreCase);
-
-            bool hasValue = double.TryParse(
-                fields[1].Trim(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out double value);
-
-            if (!isEntranceLock || !hasValue)
+            if (!SimulationRecord.TryParseValue(record, out double value))
             {
                 return null;
             }

@@ -122,7 +122,7 @@ namespace SmartShop.Tests.Integration
         [Fact]
         public void KioskPurchase_ReducesShelfStock_AndRaisesCheckoutActivity()
         {
-            using var file = new TempDataFile("CheckoutSensor|5|count");
+            using var file = new TempDataFile("5");
             var sensor = new CheckoutSensor(file.Path);
             var shelf = new InMemoryShelf();
             shelf.Stock["MILK-1L"] = 3;
@@ -145,7 +145,7 @@ namespace SmartShop.Tests.Integration
         [Fact]
         public void KioskPurchase_OutOfStock_ChangesNeitherShelfNorCheckout()
         {
-            using var file = new TempDataFile("CheckoutSensor|2|count");
+            using var file = new TempDataFile("2");
             var sensor = new CheckoutSensor(file.Path);
             var shelf = new InMemoryShelf();
             shelf.Stock["MILK-1L"] = 1;
@@ -187,7 +187,7 @@ namespace SmartShop.Tests.Integration
         [Fact]
         public void KioskPurchase_ThenNextSimulationReading_ResumesLoopedValue()
         {
-            using var file = new TempDataFile("CheckoutSensor|3|count", "CheckoutSensor|1|count");
+            using var file = new TempDataFile("3", "1");
             var sensor = new CheckoutSensor(file.Path);
             var shelf = new InMemoryShelf();
             shelf.Stock["EGGS"] = 5;
@@ -223,7 +223,7 @@ namespace SmartShop.Tests.Integration
         [Fact]
         public void LaneCommand_WithoutAdmin_IsRejected_AndTelemetryStillShowsOpen()
         {
-            using var file = new TempDataFile("CheckoutStationController|1|bool");
+            using var file = new TempDataFile("1");
             var controller = new CheckoutStationController(file.Path);
             controller.ReadData();
 
@@ -239,7 +239,7 @@ namespace SmartShop.Tests.Integration
         [Fact]
         public void LaneCommand_ByAdmin_OverridesSimulation_UntilResumed()
         {
-            using var file = new TempDataFile("CheckoutStationController|1|bool");
+            using var file = new TempDataFile("1");
             var controller = new CheckoutStationController(file.Path);
             controller.ReadData(); // Open from file
 

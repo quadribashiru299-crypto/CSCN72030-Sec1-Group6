@@ -21,7 +21,7 @@ integration cases below are in
 
 | Dependency | Owner | Status at M2 | How it is tested now |
 |---|---|---|---|
-| `ShelfStockSensor` implementing `IShelfStock` | Weiming | On branch `feature/t16-refrigerator-shelfstock`, not yet on main | In-memory `IShelfStock` stand-in; rerun IT-KSK-01–05 with the real sensor once merged |
+| `ShelfStockSensor` implementing `IShelfStock` | Weiming | Merged (PR #15) | Integration tests use an in-memory `IShelfStock`; the flow was also verified with the real sensor in review |
 | `ThresholdEngine` (Normal / Warning / Critical) | Weiming | Merged | Used directly by CheckoutSensor |
 | RBAC Authentication | Farhiya | Pending | Controller rejects commands without an admin user ID; full role test is IT-RBAC-01 below |
 | LoggingService (EventLog / AuditTrail) | Farhiya / Kristyna | Schema merged, service pending | Kiosk raises `PurchaseCompleted`; controller keeps `LastPreviousState`; log write test is IT-LOG-01 below |

@@ -6,8 +6,8 @@ namespace SmartShop.Tests.Devices
 {
     public class CheckoutSensorTests
     {
-        private static string Line(double value, string sensor = CheckoutSensor.SensorKey) =>
-            $"{sensor}|{value.ToString(System.Globalization.CultureInfo.InvariantCulture)}|count";
+        private static string Line(double value) =>
+            value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         [Fact]
         public void ReadData_ValidRecord_PublishesValueAndMarksAvailable()
@@ -81,13 +81,12 @@ namespace SmartShop.Tests.Devices
 
         [Theory]
         [InlineData("not a record")]
-        [InlineData("CheckoutSensor|abc|count")]
-        [InlineData("CheckoutSensor|-1|count")]
-        [InlineData("CheckoutSensor|2.5|count")]
-        [InlineData("CheckoutSensor|500|count")]
-        [InlineData("ShelfStockSensor|3|count")]
-        [InlineData("CheckoutSensor|3|C")]
-        [InlineData("CheckoutSensor|3")]
+        [InlineData("abc")]
+        [InlineData("-1")]
+        [InlineData("2.5")]
+        [InlineData("500")]
+        [InlineData("3 count")]
+        [InlineData("CheckoutSensor|3|count")]
         [InlineData("2026-11-16T09:00:00Z|CheckoutSensor|3|count|Checkout Activity")]
         public void ReadData_InvalidRecord_KeepsLastKnownValueAndMarksUnavailable(string badRecord)
         {

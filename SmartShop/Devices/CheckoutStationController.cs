@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using SmartShop.Core;
 using SmartShop.Models;
@@ -207,27 +206,12 @@ namespace SmartShop.Devices
         }
 
         /// <summary>
-        /// Returns "Open"/"Closed" for a valid <c>device|value|unit</c> record, or null if it is
-        /// malformed: not exactly three fields, another device's key, a unit other than
-        /// <see cref="TelemetryUnit"/>, or a value other than 1 or 0.
+        /// Returns "Open"/"Closed" for a record of 1 or 0, or null for anything else
+        /// (another number, text, or the old <c>device|value|unit</c> layout).
         /// </summary>
         private static string? TryParseRecord(string record)
         {
-            string[] fields = record.Split('|');
-            if (fields.Length != 3)
-            {
-                return null;
-            }
-
-            bool isThisDevice = string.Equals(fields[0].Trim(), DeviceKey, StringComparison.OrdinalIgnoreCase);
-            bool hasExpectedUnit = string.Equals(fields[2].Trim(), TelemetryUnit, StringComparison.OrdinalIgnoreCase);
-            bool hasValue = double.TryParse(
-                fields[1].Trim(),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out double value);
-
-            if (!isThisDevice || !hasExpectedUnit || !hasValue)
+            if (!SimulationRecord.TryParseValue(record, out double value))
             {
                 return null;
             }

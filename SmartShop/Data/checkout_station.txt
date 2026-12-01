@@ -1,24 +1,24 @@
 # SmartShop CheckoutStationController looped simulation data (REQ-SYS-010)
-# Format: device|value|unit  (docs/simulation-file-format.md)
+# Format: one reading per line (a single number); comment lines start with #
 # value: 1 = Open, 0 = Closed
 # Admin commands from the HMI override this file until simulation is resumed.
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|0|bool
-CheckoutStationController|0|bool
-CheckoutStationController|0|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
-CheckoutStationController|1|bool
+1
+1
+1
+1
+1
+1
+1
+1
+0
+0
+0
+1
+1
+1
+1
+1
+1
+1
+1
+1
