@@ -1,0 +1,51 @@
+@page
+@model SmartShop.Admin.Pages.IndexModel
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SmartShop Alarm Control</title>
+</head>
+<body>
+    <main>
+        <h1>SmartShop Alarm Control</h1>
+        <p>Alarm state: <strong>@Model.AlarmState</strong></p>
+        @if (!string.IsNullOrEmpty(Model.Message))
+        {
+            <p role="status">@Model.Message</p>
+        }
+
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            @if (Model.CanControlAlarm)
+            {
+                <form method="post" asp-page-handler="Alarm">
+                    <button name="requestedState" value="Active">Activate Alarm</button>
+                    <button name="requestedState" value="Inactive">Deactivate Alarm</button>
+                </form>
+            }
+            else
+            {
+                <p>An administrator is required to control the alarm.</p>
+            }
+
+            <form method="post" asp-page-handler="Logout">
+                <button>Sign out</button>
+            </form>
+        }
+        else
+        {
+            <h2>Sign in</h2>
+            <form method="post" asp-page-handler="Login">
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" autocomplete="username" required />
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required />
+                <button>Sign in</button>
+            </form>
+        }
+    </main>
+</body>
+</html>

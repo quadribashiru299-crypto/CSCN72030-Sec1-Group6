@@ -91,3 +91,30 @@ CSCN72030-Sec1-Group6/
 * **Storage**: Implements the SQLite database tables (`EventLog`, `AuditTrail`) and the logging engine for persisting alarms and supervisor overrides.
 * **UI**: Contains the presentation interface components, including the supervisory HMI dashboard and the purchase event simulator.
 * **Data**: Stores the raw, cyclic ASCII simulation text files (e.g., `store_temp.txt`, `fridge_temp.txt`) read by the sensor simulators.
+
+## Alarm command demo
+
+Run the admin page from the repository root with the .NET 10 SDK. In PowerShell 7:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:SmartShop__AdminEmail = 'admin@example.test'
+$env:SmartShop__AdminPassword = Read-Host 'Choose a demo password (at least 12 characters)' -MaskInput
+dotnet run --project SmartShop.Admin -- --urls http://localhost:5080
+```
+
+Open http://localhost:5080 and sign in. **Activate Alarm** and **Deactivate Alarm**
+display the confirmed state and the saved SQLite audit entry ID. Only accounts
+with the `Admin` role can send commands. The initial account is created once for
+that email, and the existing account is preserved on subsequent starts.
+
+The database is stored in the current user's local application data folder
+under `SmartShop/smartshop.db`. Set `SmartShop__DatabasePath` before running to use
+a different database file. Inspect the audit history with:
+
+```sql
+SELECT AuditId, AdminUserId, Action, RequestedState, PreviousState,
+       ConfirmedState, IsSuccess, ErrorMessage
+FROM AuditTrail
+ORDER BY AuditId DESC;
+```
