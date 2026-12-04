@@ -9,10 +9,10 @@ namespace SmartShop.Core
     {
         private readonly List<Action<TelemetryPayload>> Subscribers = new List<Action<TelemetryPayload>>();
 
-        public void Subscribe(Action<TelemetryPayload> getMessageMethod, string subsriberName)
+        public void Subscribe(Action<TelemetryPayload> getMessageMethod, string subscriberName)
         {
             Subscribers.Add(getMessageMethod);
-            Console.WriteLine($"Subscriber {subsriberName} added.");
+            Console.WriteLine($"Subscriber {subscriberName} added.");
         }
 
         public void Publish(TelemetryPayload payload)

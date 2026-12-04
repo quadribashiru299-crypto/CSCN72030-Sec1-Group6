@@ -5,12 +5,14 @@ using System.Text;
 using SmartShop;
 using SmartShop.Models;
 
+//this class could be a part of HMI representation of HMI could iherit from this
+
 namespace SmartShop
 {
     internal class MessageReceiver
     {
         public string name;
-        public MessageReceiver(string name = "Bob the Message Receiver")
+        public MessageReceiver(string name = "Bob the Message Receiver") //this needs to be changed, when we add the actual receiver
         {
             this.name = name;
         }
