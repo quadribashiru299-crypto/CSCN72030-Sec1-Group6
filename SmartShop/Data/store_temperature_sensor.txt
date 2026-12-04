@@ -1,0 +1,19 @@
+# SmartShop StoreTemperatureSensor looped simulation data
+# Format: one reading per line (a single number); comment lines start with #
+# value = shop-floor air temperature in degrees Celsius
+# Thresholds (see StoreTemperatureSensor): low critical 16, low warning 19, high warning 24, high critical 27
+# Sequence covers every band, then loops back to the first record:
+#   22.0 normal, 26.0 warning, 30.5 critical, 24.0 normal, 17.5 warning, 15.0 critical, ...
+
+22.0
+23.5
+25.0
+26.0
+27.5
+29.0
+30.5
+31.0
+24.0
+17.5
+15.0
+14.2

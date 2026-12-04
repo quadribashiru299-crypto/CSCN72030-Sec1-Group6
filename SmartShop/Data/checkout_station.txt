@@ -1,0 +1,24 @@
+# SmartShop CheckoutStationController looped simulation data (REQ-SYS-010)
+# Format: one reading per line (a single number); comment lines start with #
+# value: 1 = Open, 0 = Closed
+# Admin commands from the HMI override this file until simulation is resumed.
+1
+1
+1
+1
+1
+1
+1
+1
+0
+0
+0
+1
+1
+1
+1
+1
+1
+1
+1
+1

@@ -1,5 +1,6 @@
-# Format: timestamp|device|value|unit|label
+# SmartShop AlarmController looped simulation data (bool: 1 = on, 0 = off)
+# Format: one reading per line (a single number); comment lines start with #
 # 0 = Inactive, 1 = Active
-2026-11-20T12:00:00Z|AlarmController|0|bool|Alarm
-2026-11-20T12:00:01Z|AlarmController|1|bool|Alarm
-2026-11-20T12:00:02Z|AlarmController|0|bool|Alarm
+0
+1
+0

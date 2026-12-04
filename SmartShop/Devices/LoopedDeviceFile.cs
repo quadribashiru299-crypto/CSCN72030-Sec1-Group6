@@ -1,5 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
+using SmartShop.Core;
 
 namespace SmartShop.Devices;
 
@@ -43,14 +43,7 @@ internal sealed class LoopedDeviceFile(string path)
         _nextRecordIndex = index + 1;
 
         string record = records[index];
-        string[] fields = record.Split('|');
-        if (fields.Length < 4
-            || !string.Equals(fields[1].Trim(), deviceKey, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(fields[3].Trim(), unit, StringComparison.OrdinalIgnoreCase)
-            || !DateTime.TryParse(fields[0], CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out _)
-            || !double.TryParse(fields[2], NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-            || !double.IsFinite(value))
+        if (!SimulationRecord.TryParseValue(record, out value))
         {
             error = $"Invalid {deviceKey} record: '{record}'.";
             return false;
