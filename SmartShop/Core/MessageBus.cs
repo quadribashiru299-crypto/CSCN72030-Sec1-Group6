@@ -16,7 +16,11 @@ namespace SmartShop.Core
         }
 
         public void Publish(TelemetryPayload payload)
-        {
+        {   
+            if(payload == null)
+            {
+                return;
+            }
             foreach (Action<TelemetryPayload> getMessageMethod in Subscribers)
             {
                 getMessageMethod(payload);
