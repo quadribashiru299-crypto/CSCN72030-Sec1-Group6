@@ -9,7 +9,7 @@ namespace SmartShop.Tests.Devices
         public void Constructor_UsesSharedDeviceContract()
         {
             using var data = new TempDataFile(
-                "OccupancySensor|10|count|Store Occupancy");
+                "10");
 
             var sensor = new OccupancySensor(data.Path);
 
@@ -25,9 +25,9 @@ namespace SmartShop.Tests.Devices
         public void ReadData_LoopsAndClassifiesHighThresholds()
         {
             using var data = new TempDataFile(
-                "OccupancySensor|14|count|Store Occupancy",
-                "OccupancySensor|15|count|Store Occupancy",
-                "OccupancySensor|20|count|Store Occupancy");
+                "14",
+                "15",
+                "20");
 
             var sensor = new OccupancySensor(data.Path);
 
@@ -52,8 +52,8 @@ namespace SmartShop.Tests.Devices
         public void InvalidReading_KeepsLastKnownValueAndMarksUnavailable()
         {
             using var data = new TempDataFile(
-                "OccupancySensor|9|count|Store Occupancy",
-                "OccupancySensor|9.5|count|Store Occupancy");
+                "9",
+                "9.5");
 
             var sensor = new OccupancySensor(data.Path);
 
@@ -85,7 +85,7 @@ namespace SmartShop.Tests.Devices
         public void GetTelemetry_ReturnsSharedPayload()
         {
             using var data = new TempDataFile(
-                "OccupancySensor|17|count|Store Occupancy");
+                "17");
 
             var sensor = new OccupancySensor(data.Path);
             sensor.ReadData();

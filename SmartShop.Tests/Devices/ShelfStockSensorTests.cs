@@ -13,7 +13,7 @@ namespace SmartShop.Tests.Devices
 
             for (int i = 0; i < values.Length; i++)
             {
-                lines[i] = $"ShelfStockSensor|{values[i]}|count";
+                lines[i] = $"{values[i]}";
             }
 
             return new TempDataFile(lines);

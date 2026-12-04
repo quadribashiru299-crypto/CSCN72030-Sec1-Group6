@@ -9,10 +9,10 @@ public class ShockAndSmokeSensorTests
     public void ShockSensor_UsesThresholdsAndLoopsBackToTheFirstSample()
     {
         using var data = new TempDataFile(
-            "# device|value|unit",
-            "ShockSensor|0.5|g",
-            "ShockSensor|1|g",
-            "ShockSensor|2|g");
+            "# value",
+            "0.5",
+            "1",
+            "2");
         var sensor = new ShockSensor(data.Path);
 
         sensor.ReadData();
@@ -33,7 +33,7 @@ public class ShockAndSmokeSensorTests
     [Fact]
     public void SmokeDetector_PublishesTelemetryUsingConfiguredThresholds()
     {
-        using var data = new TempDataFile("SmokeDetector|50|ppm");
+        using var data = new TempDataFile("50");
         var sensor = new SmokeDetector(data.Path);
 
         DateTime beforeRead = DateTime.UtcNow;
@@ -56,18 +56,17 @@ public class ShockAndSmokeSensorTests
     }
 
     [Theory]
-    [InlineData("SmokeDetector|NaN|ppm")]
-    [InlineData("SmokeDetector|Infinity|ppm")]
-    [InlineData("SmokeDetector|-1|ppm")]
-    [InlineData("ShockSensor|15|ppm")]
-    [InlineData("SmokeDetector|15|g")]
-    [InlineData("SmokeDetector|15")]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    [InlineData("-1")]
+    [InlineData("15 ppm")]
+    [InlineData("SmokeDetector|15|ppm")]
     public void SmokeDetector_RetainsTheLastValidSampleAndRecovers(string invalidRecord)
     {
         using var data = new TempDataFile(
-            "SmokeDetector|10|ppm",
+            "10",
             invalidRecord,
-            "SmokeDetector|30|ppm");
+            "30");
         var sensor = new SmokeDetector(data.Path);
         sensor.ReadData();
         TelemetryPayload first = sensor.GetTelemetry();
