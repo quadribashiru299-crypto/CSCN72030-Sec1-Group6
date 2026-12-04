@@ -134,6 +134,64 @@ public sealed class AdminDatabase
         command.ExecuteNonQuery();
     }
 
+    public long SaveEvent(TelemetryPayload reading, string message)
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO EventLog (DeviceId, Timestamp, Value, Unit, Status, IsDataAvailable, Message)
+            VALUES ($device, $timestamp, $value, $unit, $status, $available, $message)
+            RETURNING EventId
+            """;
+        command.Parameters.AddWithValue("$device", reading.DeviceId);
+        DateTime timestamp = reading.IsDataAvailable ? reading.Timestamp : DateTime.UtcNow;
+        command.Parameters.AddWithValue("$timestamp", timestamp.ToString("O", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$value", reading.IsDataAvailable ? (object?)reading.Value ?? DBNull.Value : DBNull.Value);
+        command.Parameters.AddWithValue("$unit", reading.Unit);
+        command.Parameters.AddWithValue("$status", reading.Status.ToString());
+        command.Parameters.AddWithValue("$available", reading.IsDataAvailable ? 1 : 0);
+        command.Parameters.AddWithValue("$message", message);
+        return (long)command.ExecuteScalar()!;
+    }
+
+    public (IReadOnlyList<SensorEventRow> Events, IReadOnlyList<CommandAuditRow> Commands) ReadRecentLogs()
+    {
+        using var connection = OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT EventId, DeviceId, Timestamp, Value, Unit, Status, COALESCE(Message, '')
+            FROM EventLog ORDER BY EventId DESC LIMIT 20
+            """;
+        var events = new List<SensorEventRow>();
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                events.Add(new SensorEventRow(reader.GetInt64(0), reader.GetInt32(1), reader.GetString(2),
+                    reader.IsDBNull(3) ? null : reader.GetDouble(3), reader.GetString(4),
+                    reader.GetString(5), reader.GetString(6)));
+            }
+        }
+
+        command.CommandText = """
+            SELECT AuditId, DeviceId, AdminUserId, COALESCE(RequestedState, ''),
+                   ConfirmedState, IsSuccess, COALESCE(ErrorMessage, '')
+            FROM AuditTrail ORDER BY AuditId DESC LIMIT 10
+            """;
+        var commands = new List<CommandAuditRow>();
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                commands.Add(new CommandAuditRow(reader.GetInt64(0), reader.GetInt32(1), reader.GetString(2),
+                    reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4),
+                    reader.IsDBNull(5) ? null : reader.GetBoolean(5), reader.GetString(6)));
+            }
+        }
+
+        return (events, commands);
+    }
+
     private SqliteConnection OpenConnection()
     {
         var connection = new SqliteConnection(_connectionString);
@@ -149,3 +207,9 @@ public sealed class AdminDatabase
         }
     }
 }
+
+public sealed record SensorEventRow(long Id, int DeviceId, string Timestamp, double? Value,
+    string Unit, string Status, string Message);
+
+public sealed record CommandAuditRow(long Id, int DeviceId, string Actor, string RequestedState,
+    string? ConfirmedState, bool? Success, string Error);

@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using SmartShop.Admin;
-using SmartShop.Devices;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorPages();
@@ -25,11 +24,10 @@ database.Initialize(
     builder.Configuration["SmartShop:AdminEmail"],
     builder.Configuration["SmartShop:AdminPassword"]);
 
-var alarm = new AlarmController(Path.Combine(AppContext.BaseDirectory, "Data", "alarm_controller.txt"));
-alarm.ReadData();
 builder.Services.AddSingleton(database);
-builder.Services.AddSingleton(alarm);
 builder.Services.AddSingleton<CommandPipeline>();
+builder.Services.AddSingleton<StoreSimulation>();
+builder.Services.AddHostedService(services => services.GetRequiredService<StoreSimulation>());
 
 var app = builder.Build();
 if (!app.Environment.IsDevelopment())
@@ -37,6 +35,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapRazorPages();

@@ -1,51 +1,100 @@
 @page
 @model SmartShop.Admin.Pages.IndexModel
-@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@{
+    var snapshot = Model.Snapshot;
+    bool canControl = Model.CanControlDevices;
+    ViewData["CanControlDevices"] = canControl;
+}
 <!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SmartShop Alarm Control</title>
+    <title>SmartShop</title>
+    <link rel="stylesheet" href="~/css/hmi.css" asp-append-version="true" />
 </head>
 <body>
-    <main>
-        <h1>SmartShop Alarm Control</h1>
-        <p>Alarm state: <strong>@Model.AlarmState</strong></p>
-        @if (!string.IsNullOrEmpty(Model.Message))
+<main class="shell">
+    <header>
+        <div><p class="eyebrow">SmartShop</p><h1>Store operations</h1></div>
+        <div class="meta"><strong>Live simulation</strong>Updated <time id="updated">@snapshot.GeneratedAtUtc.ToString("u")</time></div>
+    </header>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <form class="toolbar" method="post" asp-page-handler="Logout">
+            <span>@(canControl ? "Signed in as admin" : "Administrator access is required to send device commands.")</span>
+            <button>Sign out</button>
+        </form>
+    }
+    else
+    {
+        <form class="toolbar" method="post" asp-page-handler="Login">
+            <label>Email <input name="email" type="email" autocomplete="username" required /></label>
+            <label>Password <input name="password" type="password" autocomplete="current-password" required /></label>
+            <button>Sign in</button>
+        </form>
+    }
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <p class="notice" role="status">@Model.Message</p>
+    }
+    <p class="notice" id="connection-status" role="status" hidden></p>
+    <div class="summary" aria-label="Sensor condition summary">
+        @foreach (var condition in new[] { "Normal", "Warning", "Critical", "Unknown" })
         {
-            <p role="status">@Model.Message</p>
+            <article class="summary-@condition.ToLowerInvariant()">
+                <span class="number" data-count="@condition">@snapshot.Sensors.Count(s => s.Condition == condition)</span>
+                <span class="label">@condition sensors</span>
+            </article>
         }
-
-        @if (User.Identity?.IsAuthenticated == true)
-        {
-            @if (Model.CanControlAlarm)
+    </div>
+    <section aria-labelledby="sensors-heading">
+        <h2 id="sensors-heading">Monitored signals · 7 sensors</h2>
+        <div class="grid">
+            @foreach (var tile in snapshot.Sensors)
             {
-                <form method="post" asp-page-handler="Alarm">
-                    <button name="requestedState" value="Active">Activate Alarm</button>
-                    <button name="requestedState" value="Inactive">Deactivate Alarm</button>
-                </form>
+                <partial name="_DeviceTile" model="tile" />
             }
-            else
+        </div>
+    </section>
+    <section aria-labelledby="actuators-heading">
+        <h2 id="actuators-heading">Controlled devices · 5 actuators</h2>
+        <div class="grid">
+            @foreach (var tile in snapshot.Actuators)
             {
-                <p>An administrator is required to control the alarm.</p>
+                <partial name="_DeviceTile" model="tile" />
             }
-
-            <form method="post" asp-page-handler="Logout">
-                <button>Sign out</button>
-            </form>
-        }
-        else
-        {
-            <h2>Sign in</h2>
-            <form method="post" asp-page-handler="Login">
-                <label for="email">Email</label>
-                <input id="email" name="email" type="email" autocomplete="username" required />
-                <label for="password">Password</label>
-                <input id="password" name="password" type="password" autocomplete="current-password" required />
-                <button>Sign in</button>
-            </form>
-        }
-    </main>
+        </div>
+    </section>
+    <section aria-labelledby="kiosk-heading">
+        <h2 id="kiosk-heading">Kiosk simulator</h2>
+        <form class="toolbar" method="post" asp-page-handler="Purchase">
+            <label>Item code <input name="itemId" placeholder="MILK-1L" required maxlength="40" /></label>
+            <button>Simulate purchase</button>
+        </form>
+    </section>
+    @if (canControl)
+    {
+        <section aria-labelledby="events-heading">
+            <h2 id="events-heading">Recent sensor events</h2>
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th>ID</th><th>Time (UTC)</th><th>Reading</th><th>Status</th><th>Event</th></tr></thead>
+                    <tbody id="sensor-events"><tr><td colspan="5">Loading sensor events…</td></tr></tbody>
+                </table>
+            </div>
+        </section>
+        <section aria-labelledby="commands-heading">
+            <h2 id="commands-heading">Recent command audit</h2>
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th>ID</th><th>Device</th><th>Actor ID</th><th>Requested</th><th>Confirmed</th><th>Result</th></tr></thead>
+                    <tbody id="command-audit"><tr><td colspan="6">Loading command audit…</td></tr></tbody>
+                </table>
+            </div>
+        </section>
+    }
+</main>
+<script src="~/js/hmi.js" asp-append-version="true"></script>
 </body>
 </html>

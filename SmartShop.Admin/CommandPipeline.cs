@@ -1,12 +1,13 @@
 using System.Security.Claims;
+using Microsoft.Data.Sqlite;
 using SmartShop.Core;
 using SmartShop.Models;
 
 namespace SmartShop.Admin;
 
-public sealed class CommandPipeline(AdminDatabase database)
+public sealed class CommandPipeline(AdminDatabase database, ILogger<CommandPipeline> logger)
 {
-    public (bool Authorized, CommandResult Result, long AuditId) Execute(
+    public (bool Authorized, CommandResult Result, long? AuditId) Execute(
         ClaimsPrincipal principal, Controller device, string requestedState)
     {
         string? userId = principal.Identity?.IsAuthenticated == true
@@ -21,7 +22,16 @@ public sealed class CommandPipeline(AdminDatabase database)
             CommandResult result = isAdmin
                 ? device.SetConfig(request)
                 : new CommandResult(false, "Unknown", "An administrator is required.");
-            database.FinishAudit(auditId, result);
+            try
+            {
+                database.FinishAudit(auditId, result);
+            }
+            catch (SqliteException exception)
+            {
+                logger.LogError(exception, "SQLite could not save the outcome of command audit {AuditId}.", auditId);
+                return (isAdmin, result, null);
+            }
+
             return (isAdmin, result, auditId);
         }
     }
