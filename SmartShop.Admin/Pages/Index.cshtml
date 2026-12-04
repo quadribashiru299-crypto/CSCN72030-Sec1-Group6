@@ -1,9 +1,7 @@
 @page
 @model SmartShop.Admin.Pages.IndexModel
 @{
-    var snapshot = Model.Snapshot;
     bool canControl = Model.CanControlDevices;
-    ViewData["CanControlDevices"] = canControl;
 }
 <!doctype html>
 <html lang="en">
@@ -17,7 +15,7 @@
 <main class="shell">
     <header>
         <div><p class="eyebrow">SmartShop</p><h1>Store operations</h1></div>
-        <div class="meta"><strong>Live simulation</strong>Updated <time id="updated">@snapshot.GeneratedAtUtc.ToString("u")</time></div>
+        <div class="meta"><strong>Live simulation</strong></div>
     </header>
     @if (User.Identity?.IsAuthenticated == true)
     {
@@ -39,61 +37,7 @@
         <p class="notice" role="status">@Model.Message</p>
     }
     <p class="notice" id="connection-status" role="status" hidden></p>
-    <div class="summary" aria-label="Sensor condition summary">
-        @foreach (var condition in new[] { "Normal", "Warning", "Critical", "Unknown" })
-        {
-            <article class="summary-@condition.ToLowerInvariant()">
-                <span class="number" data-count="@condition">@snapshot.Sensors.Count(s => s.Condition == condition)</span>
-                <span class="label">@condition sensors</span>
-            </article>
-        }
-    </div>
-    <section aria-labelledby="sensors-heading">
-        <h2 id="sensors-heading">Monitored signals · 7 sensors</h2>
-        <div class="grid">
-            @foreach (var tile in snapshot.Sensors)
-            {
-                <partial name="_DeviceTile" model="tile" />
-            }
-        </div>
-    </section>
-    <section aria-labelledby="actuators-heading">
-        <h2 id="actuators-heading">Controlled devices · 5 actuators</h2>
-        <div class="grid">
-            @foreach (var tile in snapshot.Actuators)
-            {
-                <partial name="_DeviceTile" model="tile" />
-            }
-        </div>
-    </section>
-    <section aria-labelledby="kiosk-heading">
-        <h2 id="kiosk-heading">Kiosk simulator</h2>
-        <form class="toolbar" method="post" asp-page-handler="Purchase">
-            <label>Item code <input name="itemId" placeholder="MILK-1L" required maxlength="40" /></label>
-            <button>Simulate purchase</button>
-        </form>
-    </section>
-    @if (canControl)
-    {
-        <section aria-labelledby="events-heading">
-            <h2 id="events-heading">Recent sensor events</h2>
-            <div class="table-scroll">
-                <table>
-                    <thead><tr><th>ID</th><th>Time (UTC)</th><th>Reading</th><th>Status</th><th>Event</th></tr></thead>
-                    <tbody id="sensor-events"><tr><td colspan="5">Loading sensor events…</td></tr></tbody>
-                </table>
-            </div>
-        </section>
-        <section aria-labelledby="commands-heading">
-            <h2 id="commands-heading">Recent command audit</h2>
-            <div class="table-scroll">
-                <table>
-                    <thead><tr><th>ID</th><th>Device</th><th>Actor ID</th><th>Requested</th><th>Confirmed</th><th>Result</th></tr></thead>
-                    <tbody id="command-audit"><tr><td colspan="6">Loading command audit…</td></tr></tbody>
-                </table>
-            </div>
-        </section>
-    }
+    <div id="dashboard"><partial name="_Dashboard" model="Model" /></div>
 </main>
 <script src="~/js/hmi.js" asp-append-version="true"></script>
 </body>

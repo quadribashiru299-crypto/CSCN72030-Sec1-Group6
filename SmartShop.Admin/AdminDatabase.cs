@@ -143,10 +143,18 @@ public sealed class AdminDatabase
             VALUES ($device, $timestamp, $value, $unit, $status, $available, $message)
             RETURNING EventId
             """;
+        // An unavailable sensor has no new reading, so log when we noticed it.
+        DateTime timestamp = DateTime.UtcNow;
+        double? value = null;
+        if (reading.IsDataAvailable)
+        {
+            timestamp = reading.Timestamp;
+            value = reading.Value;
+        }
+
         command.Parameters.AddWithValue("$device", reading.DeviceId);
-        DateTime timestamp = reading.IsDataAvailable ? reading.Timestamp : DateTime.UtcNow;
         command.Parameters.AddWithValue("$timestamp", timestamp.ToString("O", CultureInfo.InvariantCulture));
-        command.Parameters.AddWithValue("$value", reading.IsDataAvailable ? (object?)reading.Value ?? DBNull.Value : DBNull.Value);
+        command.Parameters.AddWithValue("$value", (object?)value ?? DBNull.Value);
         command.Parameters.AddWithValue("$unit", reading.Unit);
         command.Parameters.AddWithValue("$status", reading.Status.ToString());
         command.Parameters.AddWithValue("$available", reading.IsDataAvailable ? 1 : 0);
@@ -212,4 +220,12 @@ public sealed record SensorEventRow(long Id, int DeviceId, string Timestamp, dou
     string Unit, string Status, string Message);
 
 public sealed record CommandAuditRow(long Id, int DeviceId, string Actor, string RequestedState,
-    string? ConfirmedState, bool? Success, string Error);
+    string? ConfirmedState, bool? Success, string Error)
+{
+    public string DisplayOutcome() => Success switch
+    {
+        true => "Confirmed",
+        false => Error,
+        null => "Pending"
+    };
+}

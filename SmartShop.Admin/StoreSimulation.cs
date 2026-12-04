@@ -52,7 +52,7 @@ public sealed class StoreSimulation(
             [new("Active", "Activate Alarm"), new("Inactive", "Deactivate Alarm")])
     ];
     private readonly Dictionary<int, DeviceTile> _sensorTiles = [];
-    private readonly Dictionary<int, (DeviceStatus Status, bool Available)> _previousReadings = [];
+    private readonly Dictionary<int, TelemetryPayload> _lastProcessedReadings = [];
     private readonly Dictionary<int, string> _commandOutcomes = [];
 
     private static string Data(string name) => Path.Combine(AppContext.BaseDirectory, "Data", name);
@@ -100,7 +100,7 @@ public sealed class StoreSimulation(
         }
     }
 
-    public (bool Authorized, CommandResult Result, long? AuditId)? ExecuteCommand(
+    public AuditedCommand? ExecuteCommand(
         ClaimsPrincipal principal, int deviceId, string requestedState)
     {
         lock (_gate)
@@ -159,8 +159,8 @@ public sealed class StoreSimulation(
         var reading = sensor.GetTelemetry();
         _sensorTiles[sensor.DeviceId] = SensorTile(sensor, name, reading);
 
-        var condition = (reading.Status, reading.IsDataAvailable);
-        if (_previousReadings.TryGetValue(sensor.DeviceId, out var previous) && previous == condition)
+        if (_lastProcessedReadings.TryGetValue(sensor.DeviceId, out var previous) &&
+            previous.Status == reading.Status && previous.IsDataAvailable == reading.IsDataAvailable)
         {
             return;
         }
@@ -176,7 +176,7 @@ public sealed class StoreSimulation(
                 database.SaveEvent(reading, $"{name} reported {reading.Status}.");
             }
 
-            _previousReadings[sensor.DeviceId] = condition;
+            _lastProcessedReadings[sensor.DeviceId] = reading;
         }
         catch (SqliteException exception)
         {

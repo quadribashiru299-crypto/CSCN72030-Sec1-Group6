@@ -5,9 +5,11 @@ using SmartShop.Models;
 
 namespace SmartShop.Admin;
 
+public sealed record AuditedCommand(bool Authorized, CommandResult Result, long? AuditId);
+
 public sealed class CommandPipeline(AdminDatabase database, ILogger<CommandPipeline> logger)
 {
-    public (bool Authorized, CommandResult Result, long? AuditId) Execute(
+    public AuditedCommand Execute(
         ClaimsPrincipal principal, Controller device, string requestedState)
     {
         string? userId = principal.Identity?.IsAuthenticated == true
@@ -29,10 +31,10 @@ public sealed class CommandPipeline(AdminDatabase database, ILogger<CommandPipel
             catch (SqliteException exception)
             {
                 logger.LogError(exception, "SQLite could not save the outcome of command audit {AuditId}.", auditId);
-                return (isAdmin, result, null);
+                return new AuditedCommand(isAdmin, result, null);
             }
 
-            return (isAdmin, result, auditId);
+            return new AuditedCommand(isAdmin, result, auditId);
         }
     }
 }

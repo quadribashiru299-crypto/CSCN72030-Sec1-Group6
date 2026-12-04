@@ -1,20 +1,20 @@
 @model DeviceTile
-<article class="tile" data-device="@Model.Id" data-condition="@Model.Condition.ToLowerInvariant()">
+<article class="tile" data-condition="@Model.Condition.ToLowerInvariant()">
     <h3>@Model.Name</h3>
-    <div class="value" data-field="value">@(Model.Value is null ? "No reading" : (Model.LastKnown ? "Last known: " : "") + Model.Value + (Model.Unit is null ? "" : " " + Model.Unit))</div>
+    <div class="value">@(Model.Value is null ? "No reading" : (Model.LastKnown ? "Last known: " : "") + Model.Value + (Model.Unit is null ? "" : " " + Model.Unit))</div>
     <div class="badges">
         @if (Model.Actions.Count == 0)
         {
-            <span class="badge" data-field="condition">@Model.Condition</span>
+            <span class="badge">@Model.Condition</span>
         }
-        <span class="badge" data-field="quality">@Model.Quality</span>
+        <span class="badge">@Model.Quality</span>
     </div>
-    <footer data-field="time">@(Model.ObservedAtUtc?.ToString("u") ?? "No confirmed reading")</footer>
+    <footer>@(Model.ObservedAtUtc?.ToString("u") ?? "No confirmed reading")</footer>
     @if (Model.Actions.Count > 0 && ViewData["CanControlDevices"] is true)
     {
         <form class="control" method="post" asp-page-handler="Command">
             <input type="hidden" name="deviceId" value="@Model.Id" />
-            <p>Command outcome: <span data-field="outcome">@(Model.CommandOutcome ?? "None")</span></p>
+            <p>Command outcome: <span>@(Model.CommandOutcome ?? "None")</span></p>
             <div class="actions">
                 @foreach (var action in Model.Actions)
                 {

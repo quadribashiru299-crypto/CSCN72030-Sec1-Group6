@@ -14,27 +14,35 @@ public sealed class IndexModel(
     ILogger<IndexModel> logger) : PageModel
 {
     public DashboardSnapshot Snapshot => simulation.Snapshot();
-    public bool CanControlDevices => database.IsAdmin(User.FindFirstValue(ClaimTypes.NameIdentifier));
+    public bool CanControlDevices { get; private set; }
+    public IReadOnlyList<SensorEventRow> Events { get; private set; } = [];
+    public IReadOnlyList<CommandAuditRow> Commands { get; private set; } = [];
+    public string? LogError { get; private set; }
+    public string EmptyLogMessage => LogError ?? "No records yet.";
+
+    public void OnGet() => LoadLogs();
+
+    public IActionResult OnGetDashboard()
+    {
+        LoadLogs();
+        return Partial("_Dashboard", this);
+    }
 
     public IActionResult OnGetSnapshot()
     {
-        Response.Headers.CacheControl = "no-store";
+        LoadLogs();
         var snapshot = simulation.Snapshot();
         if (!CanControlDevices)
         {
             return new JsonResult(new { snapshot });
         }
 
-        try
+        if (LogError is not null)
         {
-            var (events, commands) = database.ReadRecentLogs();
-            return new JsonResult(new { snapshot, events, commands });
+            return new JsonResult(new { snapshot, logError = LogError });
         }
-        catch (SqliteException exception)
-        {
-            logger.LogError(exception, "Could not load the SQLite logs.");
-            return new JsonResult(new { snapshot, logError = "SQLite logs are unavailable." });
-        }
+
+        return new JsonResult(new { snapshot, events = Events, commands = Commands });
     }
 
     [TempData]
@@ -74,17 +82,17 @@ public sealed class IndexModel(
                 return NotFound();
             }
 
-            var (authorized, result, auditId) = command.Value;
-            if (!authorized)
+            if (!command.Authorized)
             {
                 return StatusCode(StatusCodes.Status403Forbidden);
             }
 
             string label = deviceId == AlarmController.DefaultDeviceId ? "Alarm" : "Device";
+            var result = command.Result;
             string outcome = result.IsSuccess
                 ? $"{label} confirmed {result.ConfirmedState}."
                 : result.ErrorMessage ?? $"{label} rejected the command.";
-            string audit = auditId is long id
+            string audit = command.AuditId is long id
                 ? $"Saved audit entry #{id}."
                 : "SQLite could not save the audit outcome.";
             Message = $"{outcome} {audit}";
@@ -102,5 +110,25 @@ public sealed class IndexModel(
     {
         Message = simulation.SimulatePurchase(itemId);
         return RedirectToPage();
+    }
+
+    private void LoadLogs()
+    {
+        Response.Headers.CacheControl = "no-store";
+        CanControlDevices = database.IsAdmin(User.FindFirstValue(ClaimTypes.NameIdentifier));
+        if (!CanControlDevices)
+        {
+            return;
+        }
+
+        try
+        {
+            (Events, Commands) = database.ReadRecentLogs();
+        }
+        catch (SqliteException exception)
+        {
+            logger.LogError(exception, "Could not load the SQLite logs.");
+            LogError = "SQLite logs are unavailable.";
+        }
     }
 }
