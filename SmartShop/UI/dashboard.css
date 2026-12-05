@@ -217,6 +217,8 @@ main { padding: 22px 24px 26px; max-width: 1600px; margin: 0 auto; }
 .s-crit .spark { stroke: var(--crit); }
 .s-unavail .spark { stroke: var(--unavail); }
 
+.search-empty { margin: 4px 0 12px; padding: 10px 14px; border: 1px dashed var(--border); border-radius: 8px; }
+
 /* ---------- pills ---------- */
 .pill {
   display: inline-flex; align-items: center; gap: 5px;

@@ -15,6 +15,47 @@ function showToast(message, isError = false) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
 }
 
+// --- device search -------------------------------------------------------
+// Matches on the device name or its ID chip; ⌘K / Ctrl+K focuses the box,
+// Esc clears it. Purely a client-side filter over the rendered tiles.
+const search = $('#deviceSearch');
+const tiles = $$('.tile');
+const emptyNote = $('#searchEmpty');
+
+function applyFilter() {
+  const term = search.value.trim().toLowerCase();
+  let shown = 0;
+
+  tiles.forEach((tile) => {
+    const name = $('.name', tile).textContent.toLowerCase();
+    const id = $('.id', tile).textContent.toLowerCase();
+    const hit = term === '' || name.includes(term) || id.includes(term);
+    tile.classList.toggle('is-hidden', !hit);
+    if (hit) shown += 1;
+  });
+
+  emptyNote.hidden = shown > 0;
+  emptyNote.textContent =
+    shown > 0 ? '' : `No device matches "${search.value.trim()}".`;
+}
+
+search.addEventListener('input', applyFilter);
+
+document.addEventListener('keydown', (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    search.focus();
+    search.select();
+  }
+  if (event.key === 'Escape' && document.activeElement === search) {
+    search.value = '';
+    applyFilter();
+    search.blur();
+  }
+});
+
+applyFilter();
+
 // --- light / dark ---------------------------------------------------------
 $('#themeToggle').addEventListener('click', () => {
   const root = document.documentElement;
