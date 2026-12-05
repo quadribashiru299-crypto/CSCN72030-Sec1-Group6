@@ -91,36 +91,3 @@ CSCN72030-Sec1-Group6/
 * **Storage**: Implements the SQLite database tables (`EventLog`, `AuditTrail`) and the logging engine for persisting alarms and supervisor overrides.
 * **UI**: Contains the presentation interface components, including the supervisory HMI dashboard and the purchase event simulator.
 * **Data**: Stores the raw, cyclic ASCII simulation text files (e.g., `store_temp.txt`, `fridge_temp.txt`) read by the sensor simulators.
-
-## Run the integrated SmartShop demo
-
-Run the admin page from the repository root with the .NET 10 SDK. In PowerShell 7:
-
-```powershell
-$env:ASPNETCORE_ENVIRONMENT = 'Development'
-$env:SmartShop__AdminEmail = 'admin@example.test'
-$env:SmartShop__AdminPassword = Read-Host 'Choose a demo password (at least 12 characters)' -MaskInput
-dotnet run --project SmartShop.Admin -- --urls http://localhost:5080
-```
-
-Open http://localhost:5080 to see seven simulated sensors and five actuators.
-Sign in as `admin@example.test` to send commands and view the SQLite logs.
-The app stores the initial account once and keeps its password on restart.
-
-1. Watch the smoke detector change. Warnings, critical readings and unavailable sensor readings appear under **Recent sensor events**.
-2. Click **Activate Alarm**, then **Deactivate Alarm**. Match the confirmed state and saved ID to **Recent command audit**.
-3. Enter `MILK-1L` in the kiosk simulator. The purchase updates shelf stock and saves an event.
-4. Restart with the same database file and check that earlier entries are still present.
-
-See [the integration test report](docs/test-report.md) for the verification results.
-
-The database is stored in the current user's local application data folder
-under `SmartShop/smartshop.db`. Set `SmartShop__DatabasePath` before running to use
-a different database file. Inspect the audit history with:
-
-```sql
-SELECT AuditId, AdminUserId, Action, RequestedState, PreviousState,
-       ConfirmedState, IsSuccess, ErrorMessage
-FROM AuditTrail
-ORDER BY AuditId DESC;
-```
