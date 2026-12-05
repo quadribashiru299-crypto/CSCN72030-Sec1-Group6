@@ -331,6 +331,61 @@ main { padding: 22px 24px 26px; max-width: 1600px; margin: 0 auto; }
 .statusbar svg { width: 14px; height: 14px; }
 .statusbar .sep { opacity: .4; }
 
+/* ---------- how-to guide ---------- */
+.guide-backdrop {
+  position: fixed; inset: 0; z-index: 50;
+  display: grid; place-items: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, .45);
+  backdrop-filter: blur(2px);
+}
+.guide {
+  width: 560px; max-width: 100%; max-height: 86vh; overflow: auto;
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: 16px;
+  padding: 22px 24px 18px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, .28);
+}
+.guide-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.guide-head h2 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+.guide-head p { margin: 4px 0 0; }
+
+.guide-steps { margin: 18px 0 14px; padding: 0; list-style: none; counter-reset: step; }
+.guide-steps li {
+  position: relative;
+  padding: 12px 0 12px 40px;
+  border-bottom: 1px solid var(--border);
+}
+.guide-steps li:last-child { border-bottom: 0; }
+.guide-steps li::before {
+  counter-increment: step; content: counter(step);
+  position: absolute; left: 0; top: 12px;
+  width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 12px; font-weight: 700;
+}
+.guide-steps strong { display: block; font-size: 13.5px; margin-bottom: 3px; }
+.guide-steps span { color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+.guide-note {
+  margin: 4px 0 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.guide-note strong { color: var(--text); }
+kbd {
+  font: 11px/1 ui-monospace, monospace;
+  border: 1px solid var(--border); border-radius: 4px;
+  padding: 2px 5px; background: var(--panel); color: var(--text);
+}
+
+.guide-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.guide-foot .btn { height: 32px; padding: 0 16px; }
+
 /* ---------- toast ---------- */
 .toast {
   position: fixed; right: 22px; bottom: 60px; z-index: 40;

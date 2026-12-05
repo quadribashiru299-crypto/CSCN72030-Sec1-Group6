@@ -56,6 +56,32 @@ document.addEventListener('keydown', (event) => {
 
 applyFilter();
 
+// --- how-to guide --------------------------------------------------------
+// Opens from the "?" button, closes on Got it / backdrop / Esc. Loading the
+// page with #help opens it straight away, which is handy for a walkthrough.
+const guide = $('#guide');
+
+function openGuide() {
+  guide.hidden = false;
+  $('#guideOk').focus();
+}
+function closeGuide() {
+  guide.hidden = true;
+  if (location.hash === '#help') history.replaceState(null, '', location.pathname);
+}
+
+$('#helpToggle').addEventListener('click', openGuide);
+$('#guideClose').addEventListener('click', closeGuide);
+$('#guideOk').addEventListener('click', closeGuide);
+guide.addEventListener('click', (event) => {
+  if (event.target === guide) closeGuide();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !guide.hidden) closeGuide();
+});
+
+if (location.hash === '#help') openGuide();
+
 // --- light / dark ---------------------------------------------------------
 $('#themeToggle').addEventListener('click', () => {
   const root = document.documentElement;

@@ -42,6 +42,11 @@
     </svg>
     Administrator
   </span>
+  <button class="icon-btn" id="helpToggle" type="button" aria-label="How to use this screen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <circle cx="12" cy="12" r="9" /><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.3" /><path d="M12 17h.01" />
+    </svg>
+  </button>
   <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle theme">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
       <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" />
@@ -249,6 +254,53 @@
 </footer>
 
 <div class="toast" id="toast" role="status" hidden></div>
+
+<div class="guide-backdrop" id="guide" hidden>
+  <section class="guide" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <header class="guide-head">
+      <div>
+        <h2 id="guideTitle">How to use this screen</h2>
+        <p class="muted small">Five steps, about a minute.</p>
+      </div>
+      <button class="icon-btn" id="guideClose" type="button" aria-label="Close guide">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </button>
+    </header>
+
+    <ol class="guide-steps">
+      <li>
+        <strong>Read the top strip first.</strong>
+        <span>Warning and Critical counts tell you whether anything needs attention. All sensors reporting means every simulation file is being read.</span>
+      </li>
+      <li>
+        <strong>Watch a sensor tile.</strong>
+        <span>Each tile shows the latest value with its unit, a status label, the time of the last reading, and a sparkline of recent values. The coloured edge bar repeats the status.</span>
+      </li>
+      <li>
+        <strong>Operate an actuator.</strong>
+        <span>Sliders change brightness and fan speed, segmented buttons switch the checkout lane and the entrance lock. Nothing is sent until you release or click.</span>
+      </li>
+      <li>
+        <strong>Confirm the result.</strong>
+        <span>The tile only shows the new state after the command is confirmed, and a toast quotes the audit entry number. If a command is refused, the toast says why.</span>
+      </li>
+      <li>
+        <strong>Check the log on the right.</strong>
+        <span>All events lists everything, Alerts filters to Warning and Critical, Commands shows who changed what — including rejected attempts.</span>
+      </li>
+    </ol>
+
+    <p class="guide-note">
+      <strong>Try it:</strong> press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search a device, press
+      <kbd>Esc</kbd> to clear, and use the sun icon in the top bar to switch to the dark theme.
+    </p>
+
+    <footer class="guide-foot">
+      <span class="muted small">Simulation build · no real device is affected</span>
+      <button class="btn primary" id="guideOk" type="button">Got it</button>
+    </footer>
+  </section>
+</div>
 
 <script src="dashboard.js"></script>
 </body>
