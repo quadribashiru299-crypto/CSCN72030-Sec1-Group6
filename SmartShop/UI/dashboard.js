@@ -1,0 +1,100 @@
+// SmartShop HMI dashboard — presentation-only behaviour for the UI mock.
+// No device, database or network access: every action is simulated locally.
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+const toast = $('#toast');
+let toastTimer;
+
+function showToast(message, isError = false) {
+  toast.textContent = message;
+  toast.classList.toggle('is-error', isError);
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
+}
+
+// --- light / dark ---------------------------------------------------------
+$('#themeToggle').addEventListener('click', () => {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+});
+
+// --- log tabs ------------------------------------------------------------
+$$('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    $$('.tab').forEach((t) => t.classList.toggle('is-active', t === tab));
+    $$('[data-panel]').forEach((panel) => {
+      panel.classList.toggle('is-hidden', panel.dataset.panel !== tab.dataset.tab);
+    });
+  });
+});
+
+// --- sliders -------------------------------------------------------------
+$$('.slider').forEach((slider) => {
+  const paint = () => {
+    const pct = Number(slider.value);
+    slider.style.background =
+      `linear-gradient(to right, var(--accent) ${pct}%, var(--border) ${pct}%)`;
+  };
+  paint();
+  slider.addEventListener('input', () => {
+    paint();
+    const tile = slider.closest('.tile');
+    const value = $('.act-state strong', tile);
+    if (value) value.textContent = `${slider.value}%`;
+  });
+});
+
+// --- segmented controls (checkout lane, entrance lock) --------------------
+$$('.seg').forEach((group) => {
+  $$('.seg-btn', group).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      $$('.seg-btn', group).forEach((b) => b.classList.toggle('is-on', b === btn));
+      const tile = group.closest('.tile');
+      const foot = $('.tile-foot .muted', tile);
+      if (foot) foot.textContent = `Since ${clock()} · confirmed`;
+      showToast(`${$('.name', tile).textContent} set to ${btn.textContent}. Saved audit entry #43.`);
+    });
+  });
+});
+
+// --- on/off buttons (lighting, ventilation) ------------------------------
+$$('[data-toggle]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const [on, off] = btn.dataset.toggle.split('|');
+    const tile = btn.closest('.tile');
+    const pill = $('.act-state .pill', tile);
+    const turningOff = pill.textContent.trim() === on;
+
+    pill.textContent = turningOff ? off : on;
+    pill.className = `pill ${turningOff ? 'unavail' : 'ok'}`;
+    btn.textContent = turningOff ? `Turn on` : `Turn off`;
+    const foot = $('.tile-foot .muted', tile);
+    if (foot) foot.textContent = `Since ${clock()} · confirmed`;
+    showToast(`${$('.name', tile).textContent} turned ${turningOff ? 'off' : 'on'}. Saved audit entry #43.`);
+  });
+});
+
+// --- alarm (REQ-ALM-002, REQ-CTL-006) ------------------------------------
+$$('[data-alarm]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const state = btn.dataset.alarm;
+    const tile = btn.closest('.tile');
+    const pill = $('.alarm-banner .pill', tile);
+
+    pill.textContent = state;
+    pill.className = `pill ${state === 'Active' ? 'crit' : 'unavail'}`;
+    pill.classList.add(state === 'Active' ? 'crit' : 'unavail');
+
+    const foot = $('.tile-foot .muted', tile);
+    if (foot) foot.textContent = `Since ${clock()} · confirmed`;
+    showToast(`Alarm confirmed ${state}. Saved audit entry #42.`);
+  });
+});
+
+function clock() {
+  const now = new Date();
+  return now.toTimeString().slice(0, 5);
+}

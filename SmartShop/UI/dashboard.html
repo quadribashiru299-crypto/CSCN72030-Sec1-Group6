@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SmartShop HMI Dashboard</title>
+<link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M4 8h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8Z" />
+        <path d="M8 8V6a4 4 0 0 1 8 0v2" />
+      </svg>
+    </span>
+    SmartShop
+  </div>
+  <span class="crumb"><span class="muted">Console</span> <i>/</i> Devices</span>
+
+  <div class="grow"></div>
+
+  <span class="chip-live"><i class="dot"></i>Live · refresh 1s</span>
+  <label class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" />
+    </svg>
+    <input type="search" placeholder="Search devices" aria-label="Search devices" />
+    <kbd>⌘K</kbd>
+  </label>
+  <button class="icon-btn" type="button" aria-label="Notifications">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z" /><path d="M10 20a2 2 0 0 0 4 0" />
+    </svg>
+    <span class="badge">2</span>
+  </button>
+  <span class="chip-admin">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6Z" /><path d="m9 12 2 2 4-4" />
+    </svg>
+    Administrator
+  </span>
+  <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle theme">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" />
+      <circle cx="12" cy="12" r="4" />
+    </svg>
+  </button>
+  <span class="avatar">WM</span>
+  <button class="link-btn" type="button">Sign out</button>
+</header>
+
+<main>
+  <div class="page-head">
+    <div>
+      <h1>SmartShop HMI Dashboard</h1>
+      <p class="muted">Monitor store conditions and operate connected devices.</p>
+    </div>
+    <div class="store-chip">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M4 9V6h16v3" /><path d="M5 9v10h14V9" /><path d="M9 19v-5h6v5" />
+      </svg>
+      <strong>Store 01</strong><i>·</i><span class="muted">Simulation</span>
+    </div>
+  </div>
+
+  <section class="kpis" aria-label="Status summary">
+    <article class="kpi"><span class="kpi-label"><i class="dot ok"></i>Sensors</span>
+      <div class="kpi-row"><strong>7/7</strong><span class="kpi-note">reporting</span></div>
+      <p class="muted">All sensors reporting</p></article>
+    <article class="kpi"><span class="kpi-label"><i class="dot warn"></i>Warning</span>
+      <div class="kpi-row"><strong>2</strong></div>
+      <p class="muted">Readings out of range</p></article>
+    <article class="kpi"><span class="kpi-label"><i class="dot crit"></i>Critical</span>
+      <div class="kpi-row"><strong>1</strong></div>
+      <p class="muted">Needs immediate attention</p></article>
+    <article class="kpi"><span class="kpi-label"><i class="dot ok"></i>Commands today</span>
+      <div class="kpi-row"><strong>18</strong></div>
+      <p class="muted">Actuator commands logged</p></article>
+  </section>
+
+  <div class="layout">
+    <section class="devices">
+
+      <div class="sec-head">
+        <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13h3l2-6 3 12 2.5-7 2 4h5" /></svg>Sensors (7)</h2>
+        <div class="legend">
+          <span class="pill ok">Normal</span>
+          <span class="pill warn">Warning</span>
+          <span class="pill crit">Critical</span>
+          <span class="pill unavail">Unavailable</span>
+          <span class="muted small">7 online · monitored continuously</span>
+        </div>
+      </div>
+
+      <div class="grid sensors">
+        <article class="tile sensor s-warn">
+          <div class="tile-top"><span class="name">StoreTemperatureSensor</span><span class="id">ID 01</span></div>
+          <div class="tile-value"><strong>28.4</strong><span class="unit">°C</span><span class="pill warn">Warning</span></div>
+          <div class="tile-foot"><span class="muted small">Updated 4s ago</span>
+            <svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><polyline points="0,15 10,12 20,16 30,9 40,13 50,6 60,10" /></svg></div>
+        </article>
+
+        <article class="tile sensor s-ok">
+          <div class="tile-top"><span class="name">RefrigeratorTemperature</span><span class="id">ID 02</span></div>
+          <div class="tile-value"><strong>3.8</strong><span class="unit">°C</span><span class="pill ok">Normal</span></div>
+          <div class="tile-foot"><span class="muted small">Updated 4s ago</span>
+            <svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><polyline points="0,12 10,13 20,11 30,12 40,10 50,12 60,11" /></svg></div>
+        </article>
+
+        <article class="tile sensor s-ok">
+          <div class="tile-top"><span class="name">CheckoutSensor</span><span class="id">ID 03</span></div>
+          <div class="tile-value"><strong>3</strong><span class="unit">count</span><span class="pill ok">Normal</span></div>
+          <div class="tile-foot"><span class="muted small">Updated 4s ago</span>
+            <svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><polyline points="0,14 10,13 20,15 30,12 40,14 50,13 60,14" /></svg></div>
+        </article>
+
+        <article class="tile sensor s-warn">
+          <div class="tile-top"><span class="name">ShelfStockSensor</span><span class="id">ID 04</span></div>
+          <div class="tile-value"><strong>12</strong><span class="unit">count</span><span class="pill warn">Warning</span></div>
+          <div class="tile-foot"><span class="muted small">Updated 4s ago</span>
+            <svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><polyline points="0,6 10,8 20,9 30,11 40,14 50,15 60,17" /></svg></div>
+        </article>
+
+        <article class="tile sensor s-ok">
+          <div class="tile-top"><span class="name">OccupancySensor</span><span class="id">ID 05</span></div>
+          <div class="tile-value"><strong>41</strong><span class="unit">people</span><span class="pill ok">Normal</span></div>
+          <div class="tile-foot"><span class="muted small">Updated 4s ago</span>
+            <svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><polyline points="0,14 10,12 20,13 30,10 40,12 50,9 60,11" /></svg></div>
+        </article>
+
+        <article class="tile sensor s-ok">
+          <div class="tile-top"><span class="name">ShockSensor</span><span class="id">ID 06</span></div>
+          <div class="tile-value"><strong>0.02</strong><span class="unit">g</span><span class="pill ok">Normal</span></div>
+          <div class="tile-foot"><span class="muted small">Updated 4s ago</span>
+            <svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><polyline points="0,16 10,17 20,15 30,16 40,17 50,15 60,16" /></svg></div>
+        </article>
+
+        <article class="tile sensor s-crit">
+          <div class="tile-top"><span class="name">SmokeDetector</span><span class="id">ID 07</span></div>
+          <div class="tile-value"><strong>8.0</strong><span class="unit">%</span><span class="pill crit">Critical</span></div>
+          <div class="tile-foot"><span class="muted small">Updated 4s ago</span>
+            <svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><polyline points="0,17 10,16 20,16 30,13 40,10 50,6 60,3" /></svg></div>
+        </article>
+
+        </div>
+
+      <div class="sec-head">
+        <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v8" /><circle cx="12" cy="16" r="4" /></svg>Actuators (5)</h2>
+        <span class="muted small">Administrator control enabled</span>
+      </div>
+
+      <div class="grid actuators">
+        <article class="tile actuator">
+          <div class="tile-top"><span class="name">LightingController</span><span class="id">ID 08</span></div>
+          <div class="act-state"><span class="pill ok">On</span><strong>80%</strong></div>
+          <input class="slider" id="brightness" type="range" min="0" max="100" value="80" aria-label="Brightness" />
+          <div class="tile-foot"><span class="muted small">Since 14:02 · confirmed</span>
+            <button class="btn ghost" type="button" data-toggle="On|Off">Turn off</button></div>
+        </article>
+
+        <article class="tile actuator">
+          <div class="tile-top"><span class="name">VentilationController</span><span class="id">ID 09</span></div>
+          <div class="act-state"><span class="pill ok">On</span><strong>62%</strong></div>
+          <input class="slider" id="fan" type="range" min="0" max="100" value="62" aria-label="Fan speed" />
+          <div class="tile-foot"><span class="muted small">Since 14:31 · confirmed</span>
+            <button class="btn ghost" type="button" data-toggle="On|Off">Turn off</button></div>
+        </article>
+
+        <article class="tile actuator">
+          <div class="tile-top"><span class="name">CheckoutStationController</span><span class="id">ID 10</span></div>
+          <div class="seg" role="group" aria-label="Checkout station">
+            <button class="seg-btn is-on" type="button">Open</button>
+            <button class="seg-btn" type="button">Closed</button>
+          </div>
+          <div class="tile-foot"><span class="muted small">Since 14:30 · confirmed</span></div>
+        </article>
+
+        <article class="tile actuator">
+          <div class="tile-top"><span class="name">EntranceLockController</span><span class="id">ID 11</span></div>
+          <div class="seg" role="group" aria-label="Entrance lock">
+            <button class="seg-btn is-on" type="button">Locked</button>
+            <button class="seg-btn" type="button">Unlocked</button>
+          </div>
+          <div class="tile-foot"><span class="muted small">Since 14:30 · confirmed</span></div>
+        </article>
+
+        <article class="tile actuator alarm">
+          <div class="tile-top"><span class="name">AlarmController</span><span class="id">ID 12</span></div>
+          <div class="alarm-banner"><span class="pill unavail">Inactive</span></div>
+          <div class="alarm-actions">
+            <button class="btn primary" type="button" data-alarm="Active">Activate</button>
+            <button class="btn ghost" type="button" data-alarm="Inactive">Deactivate</button>
+          </div>
+          <div class="tile-foot"><span class="muted small">Since 14:33 · confirmed</span></div>
+        </article>
+      </div>
+    </section>
+
+    <aside class="log" aria-label="Event and audit log">
+      <div class="log-head">
+        <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6h14M5 12h14M5 18h9" /></svg>Event log</h2>
+        <span class="pill ok live"><i class="dot"></i>Streaming</span>
+      </div>
+      <p class="muted small">Device events and administrator commands</p>
+
+      <div class="tabs" role="tablist">
+        <button class="tab is-active" data-tab="all" role="tab">All events</button>
+        <button class="tab" data-tab="alerts" role="tab">Alerts</button>
+        <button class="tab" data-tab="commands" role="tab">Commands</button>
+      </div>
+
+      <ul class="events" data-panel="all">
+        <li class="event crit"><span class="ico"></span><div><strong>Smoke detected</strong><em>Critical · ID 07 · 8.0% · Stockroom</em></div><time>14:32:06</time></li>
+        <li class="event warn"><span class="ico"></span><div><strong>Store temperature above limit</strong><em>Warning · ID 01 · 28.4 °C</em></div><time>14:31:58</time></li>
+        <li class="event cmd"><span class="ico"></span><div><strong>Ventilation turned on</strong><em>Command · ID 09 · Administrator</em></div><time>14:31:41</time></li>
+        <li class="event warn"><span class="ico"></span><div><strong>Shelf stock below threshold</strong><em>Warning · ID 04 · 12 count</em></div><time>14:31:22</time></li>
+        <li class="event cmd"><span class="ico"></span><div><strong>Entrance unlocked</strong><em>Command · ID 11 · Administrator</em></div><time>14:30:54</time></li>
+        <li class="event cmd"><span class="ico"></span><div><strong>Checkout station enabled</strong><em>Command · ID 10 · Administrator</em></div><time>14:30:18</time></li>
+        <li class="event info"><span class="ico"></span><div><strong>Sensor polling resumed</strong><em>System · 7 sensors reporting</em></div><time>14:29:52</time></li>
+      </ul>
+
+      <ul class="events is-hidden" data-panel="alerts">
+        <li class="event crit"><span class="ico"></span><div><strong>Smoke detected</strong><em>Critical · ID 07 · 8.0% · Stockroom</em></div><time>14:32:06</time></li>
+        <li class="event warn"><span class="ico"></span><div><strong>Store temperature above limit</strong><em>Warning · ID 01 · 28.4 °C</em></div><time>14:31:58</time></li>
+        <li class="event warn"><span class="ico"></span><div><strong>Shelf stock below threshold</strong><em>Warning · ID 04 · 12 count</em></div><time>14:31:22</time></li>
+      </ul>
+
+      <ul class="events is-hidden" data-panel="commands">
+        <li class="event cmd"><span class="ico"></span><div><strong>Ventilation turned on</strong><em>SetConfig · ID 09 · Inactive → On · Confirmed</em></div><time>14:31:41</time></li>
+        <li class="event cmd"><span class="ico"></span><div><strong>Entrance unlocked</strong><em>SetConfig · ID 11 · Locked → Unlocked · Confirmed</em></div><time>14:30:54</time></li>
+        <li class="event cmd"><span class="ico"></span><div><strong>Checkout station enabled</strong><em>SetConfig · ID 10 · Closed → Open · Confirmed</em></div><time>14:30:18</time></li>
+        <li class="event reject"><span class="ico"></span><div><strong>Alarm change rejected</strong><em>Unauthenticated · ID 12 · Active → — · Rejected</em></div><time>13:58:02</time></li>
+      </ul>
+
+      <div class="log-foot"><span class="muted small">Showing 7 recent events</span><span class="muted small">Store time</span></div>
+    </aside>
+  </div>
+</main>
+
+<footer class="statusbar">
+  <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" /></svg>10 simulation files loaded · SQLite connected</span>
+  <span class="grow"></span>
+  <span class="dot ok"></span>Last DB write 14:32:08
+  <span class="sep">|</span> Build a7f3c2e
+</footer>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="dashboard.js"></script>
+</body>
+</html>
