@@ -26,16 +26,46 @@
   border-radius: var(--radius);
 }
 
-.wall { fill: none; stroke: var(--border); stroke-width: 3; }
-.wall-in { stroke: var(--border); stroke-width: 2; stroke-dasharray: 7 5; }
-.door-gap { fill: var(--panel); }
-.fixture { fill: var(--panel-2); stroke: var(--border); stroke-width: 1.5; }
-.fixture.cold { fill: color-mix(in srgb, var(--accent) 10%, var(--panel-2)); }
-.lamp { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.2; opacity: .9; }
+/* ---------- architectural shell ---------- */
+.floor { fill: var(--panel); }
+.wall { fill: none; stroke: var(--text); stroke-width: 9; opacity: .82; }
+.part { stroke: var(--text); stroke-width: 5; opacity: .42; }
+
+.window { stroke: #38bdf8; stroke-width: 6; stroke-dasharray: 14 8; opacity: .55; }
+
 .zone {
   font: 600 11px/1 ui-monospace, "Cascadia Mono", monospace;
   letter-spacing: .12em; fill: var(--muted);
 }
+.zone.vertical { writing-mode: vertical-rl; }
+.room-label text {
+  font: 700 12px/1 ui-monospace, monospace;
+  letter-spacing: .16em; fill: var(--muted);
+}
+
+/* fixtures */
+.rack rect { fill: var(--panel-2); stroke: var(--border); stroke-width: 1.5; }
+.counter { fill: var(--panel-2); stroke: var(--border); stroke-width: 1.5; }
+.case { fill: color-mix(in srgb, #38bdf8 12%, var(--panel)); stroke: #7dd3fc; stroke-width: 1.6; }
+.case-lines line { stroke: #7dd3fc; stroke-width: 1; opacity: .75; }
+.cold-room { fill: color-mix(in srgb, #38bdf8 16%, var(--panel)); stroke: #38bdf8; stroke-width: 2; stroke-dasharray: 9 6; }
+.island rect { fill: color-mix(in srgb, var(--ok) 12%, var(--panel)); stroke: color-mix(in srgb, var(--ok) 45%, var(--border)); stroke-width: 1.6; }
+.gondola rect { fill: var(--panel-2); stroke: var(--text); stroke-width: 2; opacity: .9; }
+.gondola-mid line { stroke: var(--text); stroke-width: 2; opacity: .45; }
+.belt line { stroke: var(--text); stroke-width: 6; opacity: .18; stroke-dasharray: 3 4; }
+.vestibule { fill: var(--panel-2); stroke: var(--border); stroke-width: 1.5; }
+.plant { fill: var(--panel-2); stroke: var(--border); stroke-width: 1.5; }
+.plant-unit { fill: var(--panel); stroke: var(--muted); stroke-width: 1.4; }
+
+.door { fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.door-leaf { stroke: var(--text); stroke-width: 4; opacity: .7; }
+
+.lamp circle { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1; opacity: .7; r: 5; }
+
+.annotation { fill: var(--text); }
+.annotation path { fill: var(--text); opacity: .75; }
+.annotation text { font: 600 10px/1 Inter, sans-serif; fill: var(--muted); }
+.annotation line { stroke: var(--muted); stroke-width: 1.4; }
 
 .marker { cursor: pointer; }
 .marker circle {
