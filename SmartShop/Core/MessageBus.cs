@@ -5,7 +5,7 @@ using System.Text;
 
 namespace SmartShop.Core
 {
-    internal class MessageBus
+    public class MessageBus
     {
         private readonly List<Action<TelemetryPayload>> Subscribers = new List<Action<TelemetryPayload>>();
 
@@ -23,7 +23,14 @@ namespace SmartShop.Core
             }
             foreach (Action<TelemetryPayload> getMessageMethod in Subscribers)
             {
-                getMessageMethod(payload);
+                try
+                {
+                    getMessageMethod(payload);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Error delivering message to subscriber: {ex.Message}");
+                }
             }
         }
     }

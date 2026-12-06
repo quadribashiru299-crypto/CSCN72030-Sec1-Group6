@@ -1,15 +1,13 @@
-﻿using SmartShop.Core;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text;
-using SmartShop;
 using SmartShop.Models;
 
 //this class could be a part of HMI representation of HMI could iherit from this
 
-namespace SmartShop
+namespace SmartShop.Core
 {
-    internal class MessageReceiver
+    public class MessageReceiver
     {
         public string name;
         public MessageReceiver(string name = "Bob the Message Receiver") //this needs to be changed, when we add the actual receiver
