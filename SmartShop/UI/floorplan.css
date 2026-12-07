@@ -32,8 +32,8 @@
 .marker { cursor: pointer; }
 .marker circle {
   fill: var(--panel); stroke: var(--ok); stroke-width: 4;
+  transform-box: fill-box; transform-origin: center;
   transition: stroke-width .12s ease, transform .12s ease;
-  transform-origin: center;
 }
 .marker text {
   font: 700 24px/1 Inter, sans-serif; fill: var(--text);
