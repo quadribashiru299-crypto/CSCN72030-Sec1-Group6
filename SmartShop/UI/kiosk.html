@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SmartShop Self-Service Kiosk</title>
+<link rel="stylesheet" href="kiosk.css" />
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">
+    <strong>SmartShop</strong>
+    <span class="muted">Self-Service Kiosk</span>
+  </div>
+  <span class="station">Station 1</span>
+  <div class="grow"></div>
+  <time class="clock" id="clock">14:32:07</time>
+  <span class="live"><i></i>Live · simulation file</span>
+</header>
+
+<main class="layout">
+  <section class="catalog">
+    <h1>Choose a product</h1>
+    <p class="muted">Tap Buy 1 to simulate one purchase.</p>
+
+    <div class="grid" id="grid">
+      <article class="product" data-sku="MILK-1L" data-name="Milk 1 L" data-stock="12" data-warn="10">
+        <h2>Milk 1 L</h2>
+        <p class="sku">MILK-1L</p>
+        <div class="stock"><strong>12</strong><span>in stock (count)</span></div>
+        <span class="pill ok">Normal</span>
+        <button class="buy" type="button">Buy 1</button>
+      </article>
+
+      <article class="product" data-sku="BREAD" data-name="Bread" data-stock="8" data-warn="5">
+        <h2>Bread</h2>
+        <p class="sku">BREAD</p>
+        <div class="stock"><strong>8</strong><span>in stock (count)</span></div>
+        <span class="pill ok">Normal</span>
+        <button class="buy" type="button">Buy 1</button>
+      </article>
+
+      <article class="product" data-sku="EGGS-12" data-name="Eggs (12)" data-stock="10" data-warn="5">
+        <h2>Eggs (12)</h2>
+        <p class="sku">EGGS-12</p>
+        <div class="stock"><strong>10</strong><span>in stock (count)</span></div>
+        <span class="pill ok">Normal</span>
+        <button class="buy" type="button">Buy 1</button>
+      </article>
+
+      <article class="product" data-sku="COFFEE-BEAN" data-name="Coffee Beans" data-stock="6" data-warn="5">
+        <h2>Coffee Beans</h2>
+        <p class="sku">COFFEE-BEAN</p>
+        <div class="stock"><strong>6</strong><span>in stock (count)</span></div>
+        <span class="pill ok">Normal</span>
+        <button class="buy" type="button">Buy 1</button>
+      </article>
+
+      <article class="product" data-sku="WATER-1L" data-name="Water 1 L" data-stock="9" data-warn="5">
+        <h2>Water 1 L</h2>
+        <p class="sku">WATER-1L</p>
+        <div class="stock"><strong>9</strong><span>in stock (count)</span></div>
+        <span class="pill ok">Normal</span>
+        <button class="buy" type="button">Buy 1</button>
+      </article>
+
+      <article class="product" data-sku="APPLE" data-name="Apple" data-stock="7" data-warn="5">
+        <h2>Apple</h2>
+        <p class="sku">APPLE</p>
+        <div class="stock"><strong>7</strong><span>in stock (count)</span></div>
+        <span class="pill ok">Normal</span>
+        <button class="buy" type="button">Buy 1</button>
+      </article>
+    </div>
+
+    <div class="banner" id="banner" hidden></div>
+  </section>
+
+  <aside class="side">
+    <h2 class="side-title">Last Purchase</h2>
+    <p class="muted" id="sideSub">Purchase telemetry</p>
+
+    <div class="empty" id="empty">
+      <strong>No purchases yet.</strong>
+      <span>Tap Buy 1 on any product.</span>
+    </div>
+
+    <div class="confirm" id="confirm" hidden>
+      <strong>Purchase confirmed</strong>
+      <p id="confirmText"></p>
+    </div>
+
+    <div class="telemetry" id="telemetry" hidden>
+      <div class="tcard">
+        <p>ShelfStockSensor · ID 4 — <span id="shelfFrom">12</span> → <span id="shelfTo">11</span> items (<span id="shelfState">Normal</span>)</p>
+      </div>
+      <div class="tcard">
+        <p>CheckoutSensor · ID 3 — <span id="actCount">1</span> activity, last at <span id="actTime">14:32:07</span><br />
+          Activity count <span id="actPrev">0</span> → <span id="actNow">1</span></p>
+      </div>
+      <p class="muted small">Undo not available in simulation</p>
+    </div>
+
+    <div class="threshold" id="threshold" hidden></div>
+
+    <div class="grow"></div>
+    <div class="mode">
+      <p class="mode-title">SIMULATION / TEST MODE</p>
+      <p class="muted">In-store operator terminal</p>
+      <p class="muted">Station 1 · SCADA / HMI</p>
+      <a class="exit" href="login.html">Exit kiosk</a>
+    </div>
+  </aside>
+</main>
+
+<footer class="status">
+  <time id="clock2">14:32:07</time>
+  <span id="statusText">Ready · StationId: 1 · Awaiting simulated purchase</span>
+</footer>
+
+<script src="kiosk.js"></script>
+</body>
+</html>
