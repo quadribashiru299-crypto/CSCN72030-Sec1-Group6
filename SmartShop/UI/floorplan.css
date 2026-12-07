@@ -1,0 +1,67 @@
+/* SmartShop floor plan view — reuses dashboard.css tokens. */
+
+.plan-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px;
+  padding: 20px 24px 24px; max-width: 1500px; margin: 0 auto;
+}
+
+.plan-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 10px; }
+.plan-head h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+.legend { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- reference image + marker overlay ---------- */
+.map-wrap {
+  position: relative;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+}
+.map-img { width: 100%; height: auto; display: block; }
+.map-overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.marker { cursor: pointer; }
+.marker circle {
+  fill: var(--panel); stroke: var(--ok); stroke-width: 4;
+  transform-box: fill-box; transform-origin: center;
+  transition: stroke-width .12s ease, transform .12s ease;
+}
+.marker text {
+  font: 700 24px/1 Inter, sans-serif; fill: var(--text);
+  text-anchor: middle; dominant-baseline: central; pointer-events: none;
+}
+.marker:hover circle { stroke-width: 6; }
+.marker.is-selected circle { stroke-width: 7; filter: drop-shadow(0 0 6px currentColor); }
+
+.marker[data-status="warn"] circle { stroke: var(--warn); }
+.marker[data-status="crit"] circle { stroke: var(--crit); animation: pulse 1.4s ease-in-out infinite; }
+.marker[data-status="unavail"] circle { stroke: var(--unavail); stroke-dasharray: 4 3; }
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+
+.plan-note { margin: 8px 0 0; }
+
+/* ---------- detail panel ---------- */
+.detail {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px;
+  align-self: start;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.detail h2 { margin: 0; font-size: 17px; letter-spacing: -.01em; }
+.detail .pill { align-self: flex-start; }
+.detail .id { align-self: flex-start; }
+.detail .value { display: flex; align-items: baseline; gap: 6px; }
+.detail .value strong { font-size: 34px; letter-spacing: -.02em; }
+.detail .value span { color: var(--muted); font-size: 13px; }
+.detail .meta { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.detail .controls { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.detail .row { display: flex; gap: 8px; }
+.detail .row .btn { flex: 1; }
+.detail .slider { margin: 2px 0 4px; }
+.detail .hint { font-size: 12px; color: var(--muted); }
+
+@media (max-width: 1100px) {
+  .plan-layout { grid-template-columns: 1fr; }
+}
