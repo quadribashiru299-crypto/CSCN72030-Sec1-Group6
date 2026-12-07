@@ -14,7 +14,8 @@ const devices = {
   // Live from /api/checkout-station; no state is shown until the first confirmed reading.
   "10": { name: "CheckoutStationController", kind: "actuator", state: null, status: "unavail", available: false, override: false, pending: false, updated: "Waiting for first reading…" },
   "11": { name: "EntranceLockController", kind: "actuator", state: "Unavailable", status: "unavail", segs: ["Locked", "Unlocked"], since: "Waiting for simulator" },
-  "12": { name: "AlarmController", kind: "actuator", state: "Inactive", alarm: true, since: "Since 14:33 · confirmed" }
+  // Live from /api/alarm; no state is shown until the first confirmed reading.
+  "12": { name: "AlarmController", kind: "actuator", state: null, status: "unavail", available: false, override: false, pending: false, updated: "Waiting for first reading…" }
 };
 
 const detail = document.getElementById("detail");
@@ -22,8 +23,9 @@ const toast = document.getElementById("toast");
 const markers = [...document.querySelectorAll(".marker")];
 let selected = null;
 
-// Devices whose detail panel is driven by live data from the server.
-const liveRenderers = { "10": renderCheckout };
+// Devices whose detail panel is driven by live data from the server
+// (renderLiveController and LIVE_CONTROLLERS are defined further down).
+const liveRenderers = { "10": renderLiveController, "12": renderLiveController };
 
 function showToast(message, isError = false) {
   toast.textContent = message;
@@ -71,29 +73,6 @@ function render(id) {
     return;
   }
 
-  if (device.alarm) {
-    detail.innerHTML = `
-      <h2>${device.name}</h2>
-      <span class="id">ID ${id}</span>
-      <div class="value"><strong>${device.state}</strong></div>
-      <div class="meta"><span>${device.since}</span></div>
-      <div class="controls">
-        <div class="row">
-          <button class="btn primary" data-alarm="Active">Activate</button>
-          <button class="btn ghost" data-alarm="Inactive">Deactivate</button>
-        </div>
-      </div>`;
-    detail.querySelectorAll("[data-alarm]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const state = btn.dataset.alarm;
-        device.state = state;
-        device.since = "Since 14:36 · confirmed";
-        showToast(`Alarm confirmed ${state}. Saved audit entry #42.`);
-        render(id);
-      });
-    });
-    return;
-  }
   if (device.segs) {
     const seg = device.segs
       .map((s) => `<button class="seg-btn ${s === device.state ? "is-on" : ""}" data-seg="${s}">${s}</button>`)
@@ -211,26 +190,51 @@ async function refreshEntranceLock() {
 
 refreshEntranceLock();
 
-// --- Checkout station (ID 10) detail panel ---------------------------------
-// REQ-CTL-005: an administrator opens or closes the lane from the panel.
+// --- Live controller detail panels (checkout 10, alarm 12) -----------------
+// REQ-CTL-005/006: an administrator changes the state from the panel.
 // REQ-CTL-007: the panel only shows a new state after the controller confirms it.
+// To add a controller: give it an entry here, an entry in liveRenderers, and
+// a LiveController in SmartShop.Web/Program.cs.
 
 // TODO(T23 login): use the signed-in administrator's ID once role login is merged.
 const ADMIN_USER_ID = "admin-01";
-const CHECKOUT_ID = "10";
-let checkoutVersion = 0; // bumped by commands so an older poll never overwrites a confirmed result
 
-function renderCheckout(id) {
+const LIVE_CONTROLLERS = {
+  "10": {
+    title: "Checkout Station",
+    api: "/api/checkout-station",
+    states: ["Open", "Closed"],
+    groupLabel: "Set checkout lane",
+    describe: (s) => (s === "Open" ? "lane accepting customers" : s === "Closed" ? "lane closed" : "no reading yet"),
+    look: () => ({ status: "ok", label: "Normal" })
+  },
+  "12": {
+    title: "Alarm",
+    api: "/api/alarm",
+    states: ["Active", "Inactive"],
+    buttonLabels: { Active: "Activate", Inactive: "Deactivate" },
+    groupLabel: "Set alarm",
+    describe: (s) => (s === "Active" ? "alarm sounding" : s === "Inactive" ? "alarm silent" : "no reading yet"),
+    look: (s) => (s === "Active" ? { status: "crit", label: "Alarm active" } : { status: "ok", label: "Normal" })
+  }
+};
+
+// Bumped by commands so an older poll never overwrites a confirmed result.
+const liveVersion = Object.fromEntries(Object.keys(LIVE_CONTROLLERS).map((id) => [id, 0]));
+
+function renderLiveController(id) {
+  const cfg = LIVE_CONTROLLERS[id];
+  const buttons = cfg.states
+    .map((s) => `<button class="seg-btn" type="button" data-seg="${s}">${cfg.buttonLabels?.[s] ?? s}</button>`)
+    .join("");
+
   detail.innerHTML = `
-    <h2>Checkout Station</h2>
-    <span class="id">ID ${id} · CheckoutStationController</span>
-    <div class="value"><strong data-field="state"></strong><span data-field="lane"></span></div>
+    <h2>${cfg.title}</h2>
+    <span class="id">ID ${id} · ${devices[id].name}</span>
+    <div class="value"><strong data-field="state"></strong><span data-field="describe"></span></div>
     <span class="pill" data-field="pill"></span>
     <div class="controls">
-      <div class="seg" role="group" aria-label="Set checkout lane">
-        <button class="seg-btn" type="button" data-seg="Open">Open</button>
-        <button class="seg-btn" type="button" data-seg="Closed">Closed</button>
-      </div>
+      <div class="seg" role="group" aria-label="${cfg.groupLabel}">${buttons}</div>
       <p class="hint" data-field="source"></p>
       <div class="row" data-field="resume-row">
         <button class="btn ghost" type="button" data-action="resume">Resume simulation</button>
@@ -239,10 +243,10 @@ function renderCheckout(id) {
     <div class="meta"><span data-field="updated"></span><span>Simulation file · device ${id}</span></div>`;
 
   detail.querySelectorAll("[data-seg]").forEach((btn) => {
-    btn.addEventListener("click", () => sendCheckoutCommand(btn.dataset.seg));
+    btn.addEventListener("click", () => sendLiveCommand(id, btn.dataset.seg));
   });
-  detail.querySelector('[data-action="resume"]').addEventListener("click", resumeCheckoutSimulation);
-  updateCheckoutPanel();
+  detail.querySelector('[data-action="resume"]').addEventListener("click", () => resumeLiveController(id));
+  updateLivePanel(id);
 }
 
 // Only text that actually changed is touched, so polling does not steal focus
@@ -251,20 +255,20 @@ function setText(el, text) {
   if (el && el.textContent !== text) el.textContent = text;
 }
 
-function updateCheckoutPanel() {
-  if (selected !== CHECKOUT_ID) return;
+function updateLivePanel(id) {
+  if (selected !== id) return;
   const field = (name) => detail.querySelector(`[data-field="${name}"]`);
   if (!field("state")) return;
 
-  const d = devices[CHECKOUT_ID];
+  const cfg = LIVE_CONTROLLERS[id];
+  const d = devices[id];
   setText(field("state"), d.state ?? "—");
-  setText(field("lane"),
-    d.state === "Open" ? "lane accepting customers" :
-    d.state === "Closed" ? "lane closed" : "no reading yet");
+  setText(field("describe"), cfg.describe(d.state));
 
   const pill = field("pill");
-  const pillClass = d.pending ? "warn" : d.available ? "ok" : "unavail";
-  setText(pill, d.pending ? "Waiting for confirmation…" : d.available ? "Normal" : d.state ? "Unavailable · last known state" : "Unavailable");
+  const look = cfg.look(d.state);
+  const pillClass = d.pending ? "warn" : d.available ? look.status : "unavail";
+  setText(pill, d.pending ? "Waiting for confirmation…" : d.available ? look.label : d.state ? "Unavailable · last known state" : "Unavailable");
   pill.className = `pill ${pillClass}`;
 
   detail.querySelectorAll("[data-seg]").forEach((btn) => {
@@ -275,7 +279,7 @@ function updateCheckoutPanel() {
   });
 
   setText(field("source"), d.override
-    ? "Manual override: the simulation file is paused for this lane."
+    ? "Manual override: the simulation file is paused for this device."
     : "Following the simulation file. Choosing a state takes manual control.");
 
   const resumeRow = field("resume-row");
@@ -285,47 +289,49 @@ function updateCheckoutPanel() {
   setText(field("updated"), d.updated);
 }
 
-function applyCheckoutView(view) {
-  const d = devices[CHECKOUT_ID];
+function applyLiveView(id, view) {
+  const d = devices[id];
   const telemetry = view.telemetry ?? {};
   d.state = view.state ?? d.state;
   d.available = telemetry.isDataAvailable === true;
   d.override = view.isManualOverride === true;
-  d.status = d.available ? "ok" : "unavail";
-  const time = telemetry.timestamp ? new Date(telemetry.timestamp).toLocaleTimeString() : "unknown time";
+  d.status = d.available ? LIVE_CONTROLLERS[id].look(d.state).status : "unavail";
+  const time = telemetry.timestamp && !telemetry.timestamp.startsWith("0001")
+    ? new Date(telemetry.timestamp).toLocaleTimeString()
+    : "no reading yet";
   d.updated = `${d.override ? "Admin override" : "Simulator"} · ${time}`;
 }
 
-function paintCheckout() {
-  const marker = markers.find((m) => m.dataset.id === CHECKOUT_ID);
-  if (marker) marker.dataset.status = devices[CHECKOUT_ID].status;
-  updateCheckoutPanel();
+function paintLive(id) {
+  const marker = markers.find((m) => m.dataset.id === id);
+  if (marker) marker.dataset.status = devices[id].status;
+  updateLivePanel(id);
 }
 
-async function refreshCheckout() {
-  const d = devices[CHECKOUT_ID];
-  const version = checkoutVersion;
+async function refreshLiveController(id) {
+  const d = devices[id];
+  const version = liveVersion[id];
 
   if (!d.pending) {
     try {
-      const response = await fetch("/api/checkout-station", { cache: "no-store" });
-      if (!response.ok) throw new Error("Checkout station request failed");
+      const response = await fetch(LIVE_CONTROLLERS[id].api, { cache: "no-store" });
+      if (!response.ok) throw new Error(`${id} request failed`);
       const view = await response.json();
-      if (version === checkoutVersion) applyCheckoutView(view);
+      if (version === liveVersion[id]) applyLiveView(id, view);
     } catch {
-      if (version === checkoutVersion) {
+      if (version === liveVersion[id]) {
         d.available = false;
         d.status = "unavail";
         d.updated = "No current reading";
       }
     }
-    paintCheckout();
+    paintLive(id);
   }
 
-  setTimeout(refreshCheckout, 1000);
+  setTimeout(() => refreshLiveController(id), 1000);
 }
 
-async function postCheckout(path, body) {
+async function postJson(path, body) {
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -335,53 +341,53 @@ async function postCheckout(path, body) {
   return { ok: response.ok, data };
 }
 
-async function sendCheckoutCommand(requestedState) {
-  const d = devices[CHECKOUT_ID];
-  if (d.pending || requestedState === d.state) return;
-
-  d.pending = true;
-  checkoutVersion++;
-  paintCheckout();
-
-  try {
-    const { ok, data } = await postCheckout("/api/checkout-station/command",
-      { requestedState, adminUserId: ADMIN_USER_ID });
-    if (data?.station) applyCheckoutView(data.station);
-
-    if (ok && data?.isSuccess) {
-      showToast(`Checkout Station confirmed ${data.confirmedState}.`);
-    } else {
-      showToast(data?.errorMessage ?? data?.error ?? "The checkout station did not confirm the change. The lane state is unchanged.", true);
-    }
-  } catch {
-    showToast("Could not reach the checkout station. The lane state is unchanged.", true);
-  } finally {
-    d.pending = false;
-    checkoutVersion++;
-    paintCheckout();
-  }
-}
-
-async function resumeCheckoutSimulation() {
-  const d = devices[CHECKOUT_ID];
+async function withPending(id, work) {
+  const d = devices[id];
   if (d.pending) return;
-
   d.pending = true;
-  checkoutVersion++;
-  paintCheckout();
-
+  liveVersion[id]++;
+  paintLive(id);
   try {
-    const { ok, data } = await postCheckout("/api/checkout-station/resume");
-    if (!ok || !data) throw new Error("Resume failed");
-    applyCheckoutView(data);
-    showToast("Checkout Station is following the simulation file again.");
-  } catch {
-    showToast("Could not resume the simulation. The lane stays on manual override.", true);
+    await work();
   } finally {
     d.pending = false;
-    checkoutVersion++;
-    paintCheckout();
+    liveVersion[id]++;
+    paintLive(id);
   }
 }
 
-refreshCheckout();
+function sendLiveCommand(id, requestedState) {
+  const cfg = LIVE_CONTROLLERS[id];
+  if (requestedState === devices[id].state) return;
+
+  return withPending(id, async () => {
+    try {
+      const { ok, data } = await postJson(`${cfg.api}/command`, { requestedState, adminUserId: ADMIN_USER_ID });
+      if (data?.device) applyLiveView(id, data.device);
+
+      if (ok && data?.isSuccess) {
+        showToast(`${cfg.title} confirmed ${data.confirmedState}.`);
+      } else {
+        showToast(data?.errorMessage ?? data?.error ?? `${cfg.title} did not confirm the change. The state is unchanged.`, true);
+      }
+    } catch {
+      showToast(`Could not reach the ${cfg.title.toLowerCase()}. The state is unchanged.`, true);
+    }
+  });
+}
+
+function resumeLiveController(id) {
+  const cfg = LIVE_CONTROLLERS[id];
+  return withPending(id, async () => {
+    try {
+      const { ok, data } = await postJson(`${cfg.api}/resume`);
+      if (!ok || !data) throw new Error("Resume failed");
+      applyLiveView(id, data);
+      showToast(`${cfg.title} is following the simulation file again.`);
+    } catch {
+      showToast(`Could not resume the simulation. ${cfg.title} stays on manual override.`, true);
+    }
+  });
+}
+
+Object.keys(LIVE_CONTROLLERS).forEach(refreshLiveController);
