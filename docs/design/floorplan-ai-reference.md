@@ -1,9 +1,10 @@
 # Floor plan — AI layout reference
 
-`floorplan-ai-reference.png` is an oblique isometric layout draft generated as a
-visual reference for the store floor plan view.
+`SmartShop/UI/floorplan-ref.png` is the cleaned oblique isometric base image
+embedded in the floor plan view. AI marker circles and stray digits were
+removed; the layout and room labels remain.
 
-## What it is good for
+## What the base image provides
 
 - Overall room layout and adjacency: chilled cases, walk-in cooler, frozen
   chest, produce islands, service counter, gondola racks, three checkout lanes,
@@ -11,11 +12,11 @@ visual reference for the store floor plan view.
 - Ceiling layout: ventilation ducts and supply grilles, light grid, smoke point.
 - Clean white/flat vector style matching the dashboard palette.
 
-## What it must NOT be used for
+## What the base image does NOT provide
 
-The raster's numbered markers are **not authoritative**. AI generation produced
-duplicate and misplaced numbers. The real device markers live in
-`SmartShop/UI/floorplan.html` / `floorplan.js` and must match this table:
+The base image contains **no device markers**. All numbered markers are the
+SVG overlay in `SmartShop/UI/floorplan.html` (driven by `floorplan.js`) and must
+match this table:
 
 | ID | Device | Zone |
 |---|---|---|
