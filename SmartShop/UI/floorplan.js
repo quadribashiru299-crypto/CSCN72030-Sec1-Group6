@@ -57,7 +57,7 @@ function render(id) {
       <div class="value"><strong>${device.value}</strong><span>${device.unit}</span></div>
       ${statusPill(device)}
       <div class="meta"><span>${device.updated}</span><span>Simulation file · device ${id}</span></div>
-      <p class="hint">Sensor values are read-only. Classify against thresholds: 20 / 10.</p>`;
+      <p class="hint">Sensor values are read-only.</p>`;
     return;
   }
 
@@ -84,7 +84,14 @@ function render(id) {
     });
     return;
   }
-
+if (id === "11") {
+  detail.innerHTML = `
+    <h2>Entrance Lock</h2>
+    <span class="id">ID 11</span>
+    <div class="value"><strong>${device.lockReading ?? "Waiting for reading…"}</strong></div>
+    <p class="hint">Simulator status · read-only</p>`;
+  return;
+}
   if (device.segs) {
     const seg = device.segs
       .map((s) => `<button class="seg-btn ${s === device.state ? "is-on" : ""}" data-seg="${s}">${s}</button>`)
@@ -131,3 +138,52 @@ function render(id) {
 }
 
 select("07");
+async function refreshOccupancy() {
+  const device = devices["05"];
+  try {
+    const response = await fetch("/api/occupancy", { cache: "no-store" });
+    if (!response.ok) throw new Error("Occupancy request failed");
+
+    const reading = await response.json();
+    if (!reading.isDataAvailable || !Number.isInteger(reading.value)) {
+      throw new Error("Occupancy reading unavailable");
+    }
+
+    device.value = String(reading.value);
+    device.state = ["Normal", "Warning", "Critical"][reading.status] ?? "Unknown";
+    device.status = ["ok", "warn", "crit"][reading.status] ?? "unknown";
+    device.updated = "Simulator · " + new Date(reading.timestamp).toLocaleTimeString();
+  } catch {
+    device.value = "—";
+    device.state = "Unavailable";
+    device.status = "unknown";
+    device.updated = "No current reading";
+  }
+
+  const marker = markers.find((m) => m.dataset.id === "05");
+  if (marker) marker.dataset.status = device.status;
+  if (selected === "05") render("05");
+  setTimeout(refreshOccupancy, 1000);
+}
+
+refreshOccupancy();
+async function refreshEntranceLock() {
+  try {
+    const response = await fetch("/api/entrance-lock", { cache: "no-store" });
+    if (!response.ok) throw new Error("Lock reading request failed");
+
+    const reading = await response.json();
+    if (reading.isDataAvailable !== true || ![0, 1].includes(reading.value)) {
+      throw new Error("Lock reading unavailable");
+    }
+
+    devices["11"].lockReading = reading.value === 1 ? "Locked" : "Unlocked";
+  } catch {
+    devices["11"].lockReading = "Unavailable";
+  }
+
+  if (selected === "11") render("11");
+  setTimeout(refreshEntranceLock, 1000);
+}
+
+refreshEntranceLock();
