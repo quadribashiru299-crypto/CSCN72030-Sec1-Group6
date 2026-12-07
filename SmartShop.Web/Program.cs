@@ -7,34 +7,69 @@ var app = builder.Build();
 var smartShopDir = Path.GetFullPath(
     Path.Combine(app.Environment.ContentRootPath, "..", "SmartShop"));
 
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(Path.Combine(smartShopDir, "UI"))
-});
+using var uiFiles = new PhysicalFileProvider(Path.Combine(smartShopDir, "UI"));
+var defaultFiles = new DefaultFilesOptions { FileProvider = uiFiles };
+defaultFiles.DefaultFileNames.Clear();
+defaultFiles.DefaultFileNames.Add("floorplan.html");
+
+app.UseDefaultFiles(defaultFiles);
+app.UseStaticFiles(new StaticFileOptions { FileProvider = uiFiles });
 
 var occupancy = new OccupancySensor(
     Path.Combine(smartShopDir, "Data", "occupancy_sensor.txt"));
+var entranceLock = new EntranceLockController(
+    Path.Combine(smartShopDir, "Data", "entrance_lock.txt"));
 
+occupancy.ReadData();
+entranceLock.ReadData();
+
+var latestOccupancy = occupancy.GetTelemetry();
+var latestEntranceLock = entranceLock.GetTelemetry();
 var gate = new object();
 
 app.MapGet("/api/occupancy", () =>
 {
     lock (gate)
     {
-        occupancy.ReadData();
-        return Results.Ok(occupancy.GetTelemetry());
+        return Results.Ok(latestOccupancy);
     }
 });
-var entranceLock = new EntranceLockController(
-    Path.Combine(smartShopDir, "Data", "entrance_lock.txt"));
-var entranceLockGate = new object();
 
 app.MapGet("/api/entrance-lock", () =>
 {
-    lock (entranceLockGate)
+    lock (gate)
     {
-        entranceLock.ReadData();
-        return Results.Ok(entranceLock.GetTelemetry());
+        return Results.Ok(latestEntranceLock);
     }
 });
-app.Run();
+
+using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+var sampling = SampleDevicesAsync();
+
+try
+{
+    await app.RunAsync();
+}
+finally
+{
+    timer.Dispose();
+    await sampling;
+}
+
+async Task SampleDevicesAsync()
+{
+    while (await timer.WaitForNextTickAsync())
+    {
+        occupancy.ReadData();
+        entranceLock.ReadData();
+
+        var occupancyReading = occupancy.GetTelemetry();
+        var lockReading = entranceLock.GetTelemetry();
+
+        lock (gate)
+        {
+            latestOccupancy = occupancyReading;
+            latestEntranceLock = lockReading;
+        }
+    }
+}

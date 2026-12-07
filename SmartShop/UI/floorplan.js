@@ -12,7 +12,7 @@ const devices = {
   "08": { name: "LightingController", kind: "actuator", state: "On", detail: "80% brightness", since: "Since 14:02 · confirmed", level: 80 },
   "09": { name: "VentilationController", kind: "actuator", state: "On", detail: "62% fan speed", since: "Since 14:31 · confirmed", level: 62 },
   "10": { name: "CheckoutStationController", kind: "actuator", state: "Open", segs: ["Open", "Closed"], since: "Since 14:30 · confirmed" },
-  "11": { name: "EntranceLockController", kind: "actuator", state: "Locked", segs: ["Locked", "Unlocked"], since: "Since 14:30 · confirmed" },
+  "11": { name: "EntranceLockController", kind: "actuator", state: "Unavailable", status: "unavail", segs: ["Locked", "Unlocked"], since: "Waiting for simulator" },
   "12": { name: "AlarmController", kind: "actuator", state: "Inactive", alarm: true, since: "Since 14:33 · confirmed" }
 };
 
@@ -84,14 +84,6 @@ function render(id) {
     });
     return;
   }
-if (id === "11") {
-  detail.innerHTML = `
-    <h2>Entrance Lock</h2>
-    <span class="id">ID 11</span>
-    <div class="value"><strong>${device.lockReading ?? "Waiting for reading…"}</strong></div>
-    <p class="hint">Simulator status · read-only</p>`;
-  return;
-}
   if (device.segs) {
     const seg = device.segs
       .map((s) => `<button class="seg-btn ${s === device.state ? "is-on" : ""}" data-seg="${s}">${s}</button>`)
@@ -151,12 +143,12 @@ async function refreshOccupancy() {
 
     device.value = String(reading.value);
     device.state = ["Normal", "Warning", "Critical"][reading.status] ?? "Unknown";
-    device.status = ["ok", "warn", "crit"][reading.status] ?? "unknown";
+    device.status = ["ok", "warn", "crit"][reading.status] ?? "unavail";
     device.updated = "Simulator · " + new Date(reading.timestamp).toLocaleTimeString();
   } catch {
     device.value = "—";
     device.state = "Unavailable";
-    device.status = "unknown";
+    device.status = "unavail";
     device.updated = "No current reading";
   }
 
@@ -168,6 +160,11 @@ async function refreshOccupancy() {
 
 refreshOccupancy();
 async function refreshEntranceLock() {
+  const device = devices["11"];
+  const previousState = device.state;
+  const previousStatus = device.status;
+  const previousSince = device.since;
+
   try {
     const response = await fetch("/api/entrance-lock", { cache: "no-store" });
     if (!response.ok) throw new Error("Lock reading request failed");
@@ -177,12 +174,28 @@ async function refreshEntranceLock() {
       throw new Error("Lock reading unavailable");
     }
 
-    devices["11"].lockReading = reading.value === 1 ? "Locked" : "Unlocked";
+    device.state = reading.value === 1 ? "Locked" : "Unlocked";
+    device.status = ["ok", "warn", "crit"][reading.status] ?? "unavail";
+
+    if (device.state !== previousState || previousStatus === "unavail") {
+      device.since = "Observed at " + new Date(reading.timestamp).toLocaleTimeString();
+    }
   } catch {
-    devices["11"].lockReading = "Unavailable";
+    device.state = "Unavailable";
+    device.status = "unavail";
+    device.since = "No current reading";
   }
 
-  if (selected === "11") render("11");
+  const marker = markers.find((m) => m.dataset.id === "11");
+  if (marker) marker.dataset.status = device.status;
+
+  if (selected === "11" &&
+      (device.state !== previousState ||
+       device.status !== previousStatus ||
+       device.since !== previousSince)) {
+    render("11");
+  }
+
   setTimeout(refreshEntranceLock, 1000);
 }
 
