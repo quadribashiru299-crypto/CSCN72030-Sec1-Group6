@@ -82,10 +82,6 @@ document.addEventListener('keydown', (event) => {
 
 if (location.hash === '#help') openGuide();
 
-$('#signOut').addEventListener('click', () => {
-  window.location.href = 'login.html';
-});
-
 // --- light / dark ---------------------------------------------------------
 $('#themeToggle').addEventListener('click', () => {
   const root = document.documentElement;
