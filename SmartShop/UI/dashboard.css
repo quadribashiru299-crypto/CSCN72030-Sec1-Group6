@@ -83,6 +83,17 @@ svg { width: 18px; height: 18px; flex: none; }
 .crumb { color: var(--muted); font-size: 13px; }
 .crumb i { font-style: normal; padding: 0 4px; opacity: .6; }
 
+.view-switch {
+  display: flex; gap: 2px; padding: 3px;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+}
+.view-switch a {
+  padding: 5px 12px; border-radius: 6px;
+  color: var(--muted); text-decoration: none; font-size: 12.5px; font-weight: 600;
+}
+.view-switch a.is-active { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(15,23,42,.1); }
+.view-switch a:hover { color: var(--text); }
+
 .chip-live,
 .chip-admin {
   display: inline-flex; align-items: center; gap: 6px;
