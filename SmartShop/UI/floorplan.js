@@ -11,7 +11,8 @@ const devices = {
   "07": { name: "SmokeDetector", kind: "sensor", value: "8.0", unit: "%", status: "crit", state: "Critical", updated: "Updated 4s ago" },
   "08": { name: "LightingController", kind: "actuator", state: "On", detail: "80% brightness", since: "Since 14:02 · confirmed", level: 80 },
   "09": { name: "VentilationController", kind: "actuator", state: "On", detail: "62% fan speed", since: "Since 14:31 · confirmed", level: 62 },
-  "10": { name: "CheckoutStationController", kind: "actuator", state: "Open", segs: ["Open", "Closed"], since: "Since 14:30 · confirmed" },
+  // Live from /api/checkout-station; no state is shown until the first confirmed reading.
+  "10": { name: "CheckoutStationController", kind: "actuator", state: null, status: "unavail", available: false, override: false, pending: false, updated: "Waiting for first reading…" },
   "11": { name: "EntranceLockController", kind: "actuator", state: "Unavailable", status: "unavail", segs: ["Locked", "Unlocked"], since: "Waiting for simulator" },
   "12": { name: "AlarmController", kind: "actuator", state: "Inactive", alarm: true, since: "Since 14:33 · confirmed" }
 };
@@ -21,8 +22,12 @@ const toast = document.getElementById("toast");
 const markers = [...document.querySelectorAll(".marker")];
 let selected = null;
 
-function showToast(message) {
+// Devices whose detail panel is driven by live data from the server.
+const liveRenderers = { "10": renderCheckout };
+
+function showToast(message, isError = false) {
   toast.textContent = message;
+  toast.classList.toggle("is-error", isError);
   toast.hidden = false;
   clearTimeout(showToast.timer);
   showToast.timer = setTimeout(() => { toast.hidden = true; }, 4500);
@@ -49,6 +54,11 @@ function statusPill(device) {
 
 function render(id) {
   const device = devices[id];
+
+  if (liveRenderers[id]) {
+    liveRenderers[id](id);
+    return;
+  }
 
   if (device.kind === "sensor") {
     detail.innerHTML = `
@@ -200,3 +210,178 @@ async function refreshEntranceLock() {
 }
 
 refreshEntranceLock();
+
+// --- Checkout station (ID 10) detail panel ---------------------------------
+// REQ-CTL-005: an administrator opens or closes the lane from the panel.
+// REQ-CTL-007: the panel only shows a new state after the controller confirms it.
+
+// TODO(T23 login): use the signed-in administrator's ID once role login is merged.
+const ADMIN_USER_ID = "admin-01";
+const CHECKOUT_ID = "10";
+let checkoutVersion = 0; // bumped by commands so an older poll never overwrites a confirmed result
+
+function renderCheckout(id) {
+  detail.innerHTML = `
+    <h2>Checkout Station</h2>
+    <span class="id">ID ${id} · CheckoutStationController</span>
+    <div class="value"><strong data-field="state"></strong><span data-field="lane"></span></div>
+    <span class="pill" data-field="pill"></span>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Set checkout lane">
+        <button class="seg-btn" type="button" data-seg="Open">Open</button>
+        <button class="seg-btn" type="button" data-seg="Closed">Closed</button>
+      </div>
+      <p class="hint" data-field="source"></p>
+      <div class="row" data-field="resume-row">
+        <button class="btn ghost" type="button" data-action="resume">Resume simulation</button>
+      </div>
+    </div>
+    <div class="meta"><span data-field="updated"></span><span>Simulation file · device ${id}</span></div>`;
+
+  detail.querySelectorAll("[data-seg]").forEach((btn) => {
+    btn.addEventListener("click", () => sendCheckoutCommand(btn.dataset.seg));
+  });
+  detail.querySelector('[data-action="resume"]').addEventListener("click", resumeCheckoutSimulation);
+  updateCheckoutPanel();
+}
+
+// Only text that actually changed is touched, so polling does not steal focus
+// or make the aria-live panel re-announce every second.
+function setText(el, text) {
+  if (el && el.textContent !== text) el.textContent = text;
+}
+
+function updateCheckoutPanel() {
+  if (selected !== CHECKOUT_ID) return;
+  const field = (name) => detail.querySelector(`[data-field="${name}"]`);
+  if (!field("state")) return;
+
+  const d = devices[CHECKOUT_ID];
+  setText(field("state"), d.state ?? "—");
+  setText(field("lane"),
+    d.state === "Open" ? "lane accepting customers" :
+    d.state === "Closed" ? "lane closed" : "no reading yet");
+
+  const pill = field("pill");
+  const pillClass = d.pending ? "warn" : d.available ? "ok" : "unavail";
+  setText(pill, d.pending ? "Waiting for confirmation…" : d.available ? "Normal" : d.state ? "Unavailable · last known state" : "Unavailable");
+  pill.className = `pill ${pillClass}`;
+
+  detail.querySelectorAll("[data-seg]").forEach((btn) => {
+    const isCurrent = btn.dataset.seg === d.state;
+    btn.classList.toggle("is-on", isCurrent);
+    btn.setAttribute("aria-pressed", String(isCurrent));
+    btn.disabled = d.pending || isCurrent;
+  });
+
+  setText(field("source"), d.override
+    ? "Manual override: the simulation file is paused for this lane."
+    : "Following the simulation file. Choosing a state takes manual control.");
+
+  const resumeRow = field("resume-row");
+  resumeRow.style.display = d.override ? "" : "none";
+  resumeRow.querySelector("button").disabled = d.pending;
+
+  setText(field("updated"), d.updated);
+}
+
+function applyCheckoutView(view) {
+  const d = devices[CHECKOUT_ID];
+  const telemetry = view.telemetry ?? {};
+  d.state = view.state ?? d.state;
+  d.available = telemetry.isDataAvailable === true;
+  d.override = view.isManualOverride === true;
+  d.status = d.available ? "ok" : "unavail";
+  const time = telemetry.timestamp ? new Date(telemetry.timestamp).toLocaleTimeString() : "unknown time";
+  d.updated = `${d.override ? "Admin override" : "Simulator"} · ${time}`;
+}
+
+function paintCheckout() {
+  const marker = markers.find((m) => m.dataset.id === CHECKOUT_ID);
+  if (marker) marker.dataset.status = devices[CHECKOUT_ID].status;
+  updateCheckoutPanel();
+}
+
+async function refreshCheckout() {
+  const d = devices[CHECKOUT_ID];
+  const version = checkoutVersion;
+
+  if (!d.pending) {
+    try {
+      const response = await fetch("/api/checkout-station", { cache: "no-store" });
+      if (!response.ok) throw new Error("Checkout station request failed");
+      const view = await response.json();
+      if (version === checkoutVersion) applyCheckoutView(view);
+    } catch {
+      if (version === checkoutVersion) {
+        d.available = false;
+        d.status = "unavail";
+        d.updated = "No current reading";
+      }
+    }
+    paintCheckout();
+  }
+
+  setTimeout(refreshCheckout, 1000);
+}
+
+async function postCheckout(path, body) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const data = await response.json().catch(() => null);
+  return { ok: response.ok, data };
+}
+
+async function sendCheckoutCommand(requestedState) {
+  const d = devices[CHECKOUT_ID];
+  if (d.pending || requestedState === d.state) return;
+
+  d.pending = true;
+  checkoutVersion++;
+  paintCheckout();
+
+  try {
+    const { ok, data } = await postCheckout("/api/checkout-station/command",
+      { requestedState, adminUserId: ADMIN_USER_ID });
+    if (data?.station) applyCheckoutView(data.station);
+
+    if (ok && data?.isSuccess) {
+      showToast(`Checkout Station confirmed ${data.confirmedState}.`);
+    } else {
+      showToast(data?.errorMessage ?? data?.error ?? "The checkout station did not confirm the change. The lane state is unchanged.", true);
+    }
+  } catch {
+    showToast("Could not reach the checkout station. The lane state is unchanged.", true);
+  } finally {
+    d.pending = false;
+    checkoutVersion++;
+    paintCheckout();
+  }
+}
+
+async function resumeCheckoutSimulation() {
+  const d = devices[CHECKOUT_ID];
+  if (d.pending) return;
+
+  d.pending = true;
+  checkoutVersion++;
+  paintCheckout();
+
+  try {
+    const { ok, data } = await postCheckout("/api/checkout-station/resume");
+    if (!ok || !data) throw new Error("Resume failed");
+    applyCheckoutView(data);
+    showToast("Checkout Station is following the simulation file again.");
+  } catch {
+    showToast("Could not resume the simulation. The lane stays on manual override.", true);
+  } finally {
+    d.pending = false;
+    checkoutVersion++;
+    paintCheckout();
+  }
+}
+
+refreshCheckout();
