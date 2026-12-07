@@ -68,7 +68,6 @@ namespace SmartShop
             {
                 Console.WriteLine($"--- Reading #{i} ---");
 
-                smokeDetector.ReadData();
                 TelemetryPayload smokeTelemetry = smokeDetector.GetTelemetry();
 
                 // publishing read data to the message bus
