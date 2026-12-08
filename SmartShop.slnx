@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="SmartShop/SmartShop.csproj" />
   <Project Path="SmartShop.Tests/SmartShop.Tests.csproj" />
+  <Project Path="SmartShop.Web/SmartShop.Web.csproj" />
 </Solution>

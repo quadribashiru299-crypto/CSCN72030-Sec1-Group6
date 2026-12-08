@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SmartShop Floor Plan</title>
+<link rel="stylesheet" href="dashboard.css" />
+<link rel="stylesheet" href="floorplan.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M4 8h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8Z" />
+        <path d="M8 8V6a4 4 0 0 1 8 0v2" />
+      </svg>
+    </span>
+    SmartShop
+  </div>
+  <span class="crumb"><span class="muted">Console</span> <i>/</i> Floor plan</span>
+
+  <nav class="view-switch">
+    <a href="dashboard.html">Devices</a>
+    <a href="floorplan.html" class="is-active">Floor plan</a>
+  </nav>
+
+  <div class="grow"></div>
+  <span class="chip-live"><i class="dot"></i>Live · refresh 1s</span>
+  <span class="chip-admin">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6Z" /><path d="m9 12 2 2 4-4" />
+    </svg>
+    Administrator
+  </span>
+</header>
+
+<main class="plan-layout">
+  <section class="plan">
+    <div class="plan-head">
+      <h1>Store 01 · Floor plan</h1>
+      <div class="legend">
+        <span class="pill ok">Normal</span>
+        <span class="pill warn">Warning</span>
+        <span class="pill crit">Critical</span>
+        <span class="muted small">Click a marker for details</span>
+      </div>
+    </div>
+
+    <div class="map-wrap">
+      <img class="map-img" src="floorplan-ref.png" alt="Oblique isometric layout of the SmartShop store" />
+      <svg class="map-overlay" viewBox="0 0 1942 1214" role="img" aria-label="Device marker overlay">
+        <g class="marker" data-id="01" transform="translate(700,660)"><circle r="22" /><text>01</text><title>StoreTemperatureSensor</title></g>
+        <g class="marker" data-id="02" transform="translate(465,470)"><circle r="22" /><text>02</text><title>RefrigeratorTemperature</title></g>
+        <g class="marker" data-id="03" transform="translate(610,770)"><circle r="22" /><text>03</text><title>CheckoutSensor</title></g>
+        <g class="marker" data-id="04" transform="translate(880,630)"><circle r="22" /><text>04</text><title>ShelfStockSensor</title></g>
+        <g class="marker" data-id="05" transform="translate(1000,820)"><circle r="22" /><text>05</text><title>OccupancySensor</title></g>
+        <g class="marker" data-id="06" transform="translate(1200,500)"><circle r="22" /><text>06</text><title>ShockSensor</title></g>
+        <g class="marker" data-id="07" transform="translate(1240,300)"><circle r="22" /><text>07</text><title>SmokeDetector</title></g>
+        <g class="marker" data-id="08" transform="translate(1010,320)"><circle r="22" /><text>08</text><title>LightingController</title></g>
+        <g class="marker" data-id="09" transform="translate(1700,470)"><circle r="22" /><text>09</text><title>VentilationController</title></g>
+        <g class="marker" data-id="10" transform="translate(730,820)"><circle r="22" /><text>10</text><title>CheckoutStationController</title></g>
+        <g class="marker" data-id="11" transform="translate(805,1010)"><circle r="22" /><text>11</text><title>EntranceLockController</title></g>
+        <g class="marker" data-id="12" transform="translate(770,875)"><circle r="22" /><text>12</text><title>AlarmController</title></g>
+      </svg>
+    </div>
+
+    <p class="muted small plan-note">
+      Oblique isometric layout. Marker colour follows device status —
+      07 is Critical (pulsing), 01 and 04 are Warning.
+    </p>
+  </section>
+
+  <aside class="detail" id="detail" aria-live="polite">
+    <p class="muted small">Select a marker on the plan.</p>
+  </aside>
+</main>
+
+<footer class="statusbar">
+  <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" /></svg>10 simulation files loaded · SQLite connected</span>
+  <span class="grow"></span>
+  <span class="dot ok"></span>Last DB write 14:32:08
+</footer>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="floorplan.js"></script>
+</body>
+</html>
