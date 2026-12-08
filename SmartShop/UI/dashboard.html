@@ -181,10 +181,16 @@
 
         <article class="tile actuator">
           <div class="tile-top"><span class="name">VentilationController</span><span class="id">ID 09</span></div>
-          <div class="act-state"><span class="pill ok">On</span><strong>62%</strong></div>
+          <div class="act-state"><span class="pill ok">Auto</span><strong>62%</strong></div>
+          <div class="seg seg-wrap" role="group" aria-label="HVAC mode">
+            <button class="seg-btn" type="button">Off</button>
+            <button class="seg-btn is-on" type="button">Auto</button>
+            <button class="seg-btn" type="button">Cool</button>
+            <button class="seg-btn" type="button">Boost</button>
+            <button class="seg-btn" type="button">Heat</button>
+          </div>
           <input class="slider" id="fan" type="range" min="0" max="100" value="62" aria-label="Fan speed" />
-          <div class="tile-foot"><span class="muted small">Since 14:31 · confirmed</span>
-            <button class="btn ghost" type="button" data-toggle="On|Off">Turn off</button></div>
+          <div class="tile-foot"><span class="muted small">Since 14:31 · confirmed</span></div>
         </article>
 
         <article class="tile actuator">

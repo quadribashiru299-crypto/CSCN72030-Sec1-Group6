@@ -109,12 +109,34 @@ function render(id) {
     return;
   }
 
-  const label = device.className === 'LightingController' ? 'brightness' : 'fan speed';
+  if (device.className === 'VentilationController') {
+    const modes = ['Off', 'Auto', 'Cool', 'Boost', 'Heat'];
+    const buttons = modes
+      .map((mode) => `<button class="seg-btn ${mode === state ? 'is-on' : ''}" data-seg="${mode}">${mode}</button>`)
+      .join('');
+
+    detail.innerHTML = `
+      <h2>${device.className}</h2>
+      <span class="id">ID ${id}</span>
+      <div class="seg seg-wrap" role="group">${buttons}</div>
+      <div class="value"><strong>${state}</strong><span>${percent}% fan speed</span></div>
+      <input class="slider" type="range" min="0" max="100" value="${percent}" aria-label="Fan speed" />
+      <div class="meta"><span>Since ${new Date(device.timestamp).toLocaleTimeString()} · confirmed</span></div>`;
+
+    const ventSlider = detail.querySelector('.slider');
+    ventSlider.style.background = `linear-gradient(to right, var(--accent) ${percent}%, var(--border) ${percent}%)`;
+    ventSlider.addEventListener('change', () => sendCommand(device.id, ventSlider.value));
+    detail.querySelectorAll('[data-seg]').forEach((btn) => {
+      btn.addEventListener('click', () => sendCommand(device.id, btn.dataset.seg));
+    });
+    return;
+  }
+
   detail.innerHTML = `
     <h2>${device.className}</h2>
     <span class="id">ID ${id}</span>
-    <div class="value"><strong>${state}</strong><span>${percent}% ${label}</span></div>
-    <input class="slider" type="range" min="0" max="100" value="${percent}" aria-label="${label}" />
+    <div class="value"><strong>${state}</strong><span>${percent}% brightness</span></div>
+    <input class="slider" type="range" min="0" max="100" value="${percent}" aria-label="Brightness" />
     <div class="meta"><span>Since ${new Date(device.timestamp).toLocaleTimeString()} · confirmed</span></div>
     <div class="row"><button class="btn ghost" id="toggleOnOff" type="button">Turn ${state === 'On' ? 'off' : 'on'}</button></div>`;
 
@@ -122,10 +144,7 @@ function render(id) {
   slider.style.background = `linear-gradient(to right, var(--accent) ${percent}%, var(--border) ${percent}%)`;
   slider.addEventListener('change', () => sendCommand(device.id, slider.value));
   detail.querySelector('#toggleOnOff').addEventListener('click', () => {
-    const requestedState = device.className === 'VentilationController'
-      ? (state === 'Off' ? 'Auto' : 'Off')
-      : (state === 'On' ? 'Off' : 'On');
-    sendCommand(device.id, requestedState);
+    sendCommand(device.id, state === 'On' ? 'Off' : 'On');
   });
 }
 
