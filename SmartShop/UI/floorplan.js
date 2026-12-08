@@ -10,7 +10,8 @@ const devices = {
   "06": { name: "ShockSensor", kind: "sensor", value: "0.02", unit: "g", status: "ok", state: "Normal", updated: "Updated 4s ago" },
   "07": { name: "SmokeDetector", kind: "sensor", value: "8.0", unit: "%", status: "crit", state: "Critical", updated: "Updated 4s ago" },
   "08": { name: "LightingController", kind: "actuator", state: "On", detail: "80% brightness", since: "Since 14:02 · confirmed", level: 80 },
-  "09": { name: "VentilationController", kind: "actuator", state: "On", detail: "62% fan speed", since: "Since 14:31 · confirmed", level: 62 },
+  // Live from /api/ventilation (mode + fan speed); nothing shown until the first reading.
+  "09": { name: "VentilationController", kind: "actuator", state: null, value: null, status: "unavail", available: false, override: false, pending: false, updated: "Waiting for first reading…" },
   // Live from /api/checkout-station; no state is shown until the first confirmed reading.
   "10": { name: "CheckoutStationController", kind: "actuator", state: null, status: "unavail", available: false, override: false, pending: false, updated: "Waiting for first reading…" },
   "11": { name: "EntranceLockController", kind: "actuator", state: "Unavailable", status: "unavail", segs: ["Locked", "Unlocked"], since: "Waiting for simulator" },
@@ -25,7 +26,7 @@ let selected = null;
 
 // Devices whose detail panel is driven by live data from the server
 // (renderLiveController and LIVE_CONTROLLERS are defined further down).
-const liveRenderers = { "10": renderLiveController, "12": renderLiveController };
+const liveRenderers = { "09": renderLiveController, "10": renderLiveController, "12": renderLiveController };
 
 function showToast(message, isError = false) {
   toast.textContent = message;
@@ -190,7 +191,7 @@ async function refreshEntranceLock() {
 
 refreshEntranceLock();
 
-// --- Live controller detail panels (checkout 10, alarm 12) -----------------
+// --- Live controller detail panels (ventilation 09, checkout 10, alarm 12) --
 // REQ-CTL-005/006: an administrator changes the state from the panel.
 // REQ-CTL-007: the panel only shows a new state after the controller confirms it.
 // To add a controller: give it an entry here, an entry in liveRenderers, and
@@ -200,6 +201,17 @@ refreshEntranceLock();
 const ADMIN_USER_ID = "admin-01";
 
 const LIVE_CONTROLLERS = {
+  "09": {
+    title: "Ventilation",
+    api: "/api/ventilation",
+    states: ["Off", "Auto", "Cool", "Boost", "Heat"],
+    groupLabel: "Set ventilation mode",
+    // No simulation file yet: the controller holds whatever an admin last set.
+    simulated: false,
+    slider: { label: "Fan speed", unit: "%" },
+    describe: (s, d) => (s ? (s === "Off" ? `fan stopped · set to ${d.value ?? 0}%` : `fan ${d.value ?? 0}%`) : "no reading yet"),
+    look: (s) => (s === "Off" ? { status: "ok", label: "Stopped" } : { status: "ok", label: "Running" })
+  },
   "10": {
     title: "Checkout Station",
     api: "/api/checkout-station",
@@ -235,17 +247,33 @@ function renderLiveController(id) {
     <span class="pill" data-field="pill"></span>
     <div class="controls">
       <div class="seg" role="group" aria-label="${cfg.groupLabel}">${buttons}</div>
+      ${cfg.slider ? `
+      <label class="hint" for="live-slider">${cfg.slider.label}: <strong data-field="slider-out"></strong></label>
+      <input class="slider" id="live-slider" type="range" min="0" max="100" step="1" data-field="slider" />` : ""}
       <p class="hint" data-field="source"></p>
       <div class="row" data-field="resume-row">
         <button class="btn ghost" type="button" data-action="resume">Resume simulation</button>
       </div>
     </div>
-    <div class="meta"><span data-field="updated"></span><span>Simulation file · device ${id}</span></div>`;
+    <div class="meta"><span data-field="updated"></span><span>${cfg.simulated === false ? "Admin-set" : "Simulation file"} · device ${id}</span></div>`;
 
   detail.querySelectorAll("[data-seg]").forEach((btn) => {
     btn.addEventListener("click", () => sendLiveCommand(id, btn.dataset.seg));
   });
   detail.querySelector('[data-action="resume"]').addEventListener("click", () => resumeLiveController(id));
+
+  const slider = detail.querySelector('[data-field="slider"]');
+  if (slider) {
+    // While dragging, only the label follows the thumb; the command is sent on release.
+    slider.addEventListener("input", () => {
+      devices[id].dragging = true;
+      setText(detail.querySelector('[data-field="slider-out"]'), `${slider.value}${cfg.slider.unit}`);
+    });
+    slider.addEventListener("change", () => {
+      devices[id].dragging = false;
+      sendLiveCommand(id, slider.value);
+    });
+  }
   updateLivePanel(id);
 }
 
@@ -263,7 +291,7 @@ function updateLivePanel(id) {
   const cfg = LIVE_CONTROLLERS[id];
   const d = devices[id];
   setText(field("state"), d.state ?? "—");
-  setText(field("describe"), cfg.describe(d.state));
+  setText(field("describe"), cfg.describe(d.state, d));
 
   const pill = field("pill");
   const look = cfg.look(d.state);
@@ -278,7 +306,19 @@ function updateLivePanel(id) {
     btn.disabled = d.pending || isCurrent;
   });
 
-  setText(field("source"), d.override
+  const slider = field("slider");
+  if (slider) {
+    slider.disabled = d.pending;
+    if (!d.dragging && !d.pending) {
+      const confirmed = String(d.value ?? 0);
+      if (slider.value !== confirmed) slider.value = confirmed;
+      setText(field("slider-out"), `${confirmed}${cfg.slider.unit}`);
+    }
+  }
+
+  setText(field("source"), cfg.simulated === false
+    ? "No simulation file for this device yet: it keeps the last state an administrator set."
+    : d.override
     ? "Manual override: the simulation file is paused for this device."
     : "Following the simulation file. Choosing a state takes manual control.");
 
@@ -292,14 +332,23 @@ function updateLivePanel(id) {
 function applyLiveView(id, view) {
   const d = devices[id];
   const telemetry = view.telemetry ?? {};
+  const cfg = LIVE_CONTROLLERS[id];
   d.state = view.state ?? d.state;
+  d.value = view.configValue ?? d.value;
   d.available = telemetry.isDataAvailable === true;
   d.override = view.isManualOverride === true;
   d.status = d.available ? LIVE_CONTROLLERS[id].look(d.state).status : "unavail";
   const time = telemetry.timestamp && !telemetry.timestamp.startsWith("0001")
     ? new Date(telemetry.timestamp).toLocaleTimeString()
     : "no reading yet";
-  d.updated = `${d.override ? "Admin override" : "Simulator"} · ${time}`;
+  if (cfg.simulated === false) {
+    const changed = view.lastChanged && !view.lastChanged.startsWith("0001")
+      ? new Date(view.lastChanged).toLocaleTimeString()
+      : "unknown time";
+    d.updated = `Last change · ${changed}`;
+  } else {
+    d.updated = `${d.override ? "Admin override" : "Simulator"} · ${time}`;
+  }
 }
 
 function paintLive(id) {
@@ -358,7 +407,10 @@ async function withPending(id, work) {
 
 function sendLiveCommand(id, requestedState) {
   const cfg = LIVE_CONTROLLERS[id];
-  if (requestedState === devices[id].state) return;
+  if (requestedState === devices[id].state || requestedState === String(devices[id].value)) {
+    paintLive(id); // snap a released slider back to the confirmed value
+    return;
+  }
 
   return withPending(id, async () => {
     try {
@@ -366,7 +418,10 @@ function sendLiveCommand(id, requestedState) {
       if (data?.device) applyLiveView(id, data.device);
 
       if (ok && data?.isSuccess) {
-        showToast(`${cfg.title} confirmed ${data.confirmedState}.`);
+        const isLevel = cfg.slider && /^\d+$/.test(requestedState);
+        showToast(isLevel
+          ? `${cfg.title} confirmed ${cfg.slider.label.toLowerCase()} ${data.device?.configValue ?? requestedState}${cfg.slider.unit}.`
+          : `${cfg.title} confirmed ${data.confirmedState}.`);
       } else {
         showToast(data?.errorMessage ?? data?.error ?? `${cfg.title} did not confirm the change. The state is unchanged.`, true);
       }

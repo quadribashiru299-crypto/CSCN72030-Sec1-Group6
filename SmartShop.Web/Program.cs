@@ -35,6 +35,13 @@ var alarm = new AlarmController(
 var alarmLive = new LiveController(alarm,
     () => alarm.IsManualOverride, alarm.ResumeSimulation, () => alarm.LastReadError);
 
+// Ventilation (device 09) has no simulation file yet, so it holds whatever an
+// administrator last set: mode (Off/Auto/Cool/Boost/Heat) and fan speed 0-100 %.
+// TODO: add Data/ventilation_controller.txt + override/resume once the controller supports it.
+var ventilation = new VentilationController(9, "Ventilation", "Auto", 60);
+var ventilationLive = new LiveController(ventilation,
+    () => false, () => { }, () => null);
+
 var latestOccupancy = occupancy.GetTelemetry();
 var latestEntranceLock = entranceLock.GetTelemetry();
 var gate = new object();
@@ -57,6 +64,7 @@ app.MapGet("/api/entrance-lock", () =>
 
 checkoutLive.Map(app, "/api/checkout-station");
 alarmLive.Map(app, "/api/alarm");
+ventilationLive.Map(app, "/api/ventilation");
 
 using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
 var sampling = SampleDevicesAsync();

@@ -84,19 +84,30 @@ sealed class LiveController
         });
     }
 
-    private ControllerView Snapshot() => new(
-        _device.GetTelemetry(),
-        _device.GetConfig().State,
-        _isManualOverride(),
-        _lastReadError());
+    private ControllerView Snapshot()
+    {
+        var config = _device.GetConfig();
+        return new(
+            _device.GetTelemetry(),
+            config.State,
+            config.Value,
+            DateTime.SpecifyKind(_device.LastUpdated, DateTimeKind.Utc),
+            _isManualOverride(),
+            _lastReadError());
+    }
 }
 
 /// <summary>Body of POST {route}/command.</summary>
 record ControllerCommandBody(string? RequestedState, string? AdminUserId);
 
 /// <summary>What the detail panel needs: the shared telemetry plus the readable state.</summary>
+/// ConfigValue is the configured setting (e.g. fan speed %), which can differ from the
+/// telemetry value (a fan that is Off reports 0 but keeps its configured speed).
+/// LastChanged is when the controller last confirmed a reading or command.
 record ControllerView(
     TelemetryPayload Telemetry,
     string? State,
+    int? ConfigValue,
+    DateTime LastChanged,
     bool IsManualOverride,
     string? LastReadError);
