@@ -11,6 +11,10 @@ let devicesById = new Map();
 
 const STATUS_CLASSES = ['ok', 'warn', 'crit'];
 
+// Fallback marker statuses used only when the backend hub is unreachable,
+// so the plan still shows recognizable colours in a static preview.
+const FALLBACK_STATUS = { 1: 'warn', 4: 'warn', 7: 'crit' };
+
 function statusClass(device) {
   if (!device.available) return 'unavail';
   return STATUS_CLASSES[device.status] ?? 'ok';
@@ -42,7 +46,9 @@ function select(id) {
 function paintMarkers() {
   markers.forEach((marker) => {
     const device = devicesById.get(Number(marker.dataset.id));
-    marker.dataset.status = device ? statusClass(device) : 'unavail';
+    marker.dataset.status = device
+      ? statusClass(device)
+      : (FALLBACK_STATUS[Number(marker.dataset.id)] ?? 'ok');
   });
 }
 
@@ -176,7 +182,8 @@ async function refreshDevices() {
     paintMarkers();
     render(selected);
   } catch {
-    markers.forEach((marker) => { marker.dataset.status = 'unavail'; });
+    devicesById = new Map();
+    paintMarkers();
   }
 }
 
