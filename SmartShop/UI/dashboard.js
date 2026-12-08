@@ -121,8 +121,8 @@ $$('.seg').forEach((group) => {
       $$('.seg-btn', group).forEach((b) => b.classList.toggle('is-on', b === btn));
       const tile = group.closest('.tile');
       const foot = $('.tile-foot .muted', tile);
-      if (foot) foot.textContent = `Since ${clock()} · confirmed`;
-      showToast(`${$('.name', tile).textContent} set to ${btn.textContent}. Saved audit entry #43.`);
+      if (foot) foot.textContent = `Changed on screen at ${clock()} · not sent to the device`;
+      showToast(`${$('.name', tile).textContent} changed on screen only. It is not connected to the device yet.`);
     });
   });
 });
@@ -139,8 +139,8 @@ $$('[data-toggle]').forEach((btn) => {
     pill.className = `pill ${turningOff ? 'unavail' : 'ok'}`;
     btn.textContent = turningOff ? `Turn on` : `Turn off`;
     const foot = $('.tile-foot .muted', tile);
-    if (foot) foot.textContent = `Since ${clock()} · confirmed`;
-    showToast(`${$('.name', tile).textContent} turned ${turningOff ? 'off' : 'on'}. Saved audit entry #43.`);
+    if (foot) foot.textContent = `Changed on screen at ${clock()} · not sent to the device`;
+    showToast(`${$('.name', tile).textContent} changed on screen only. It is not connected to the device yet.`);
   });
 });
 
@@ -156,8 +156,8 @@ $$('[data-alarm]').forEach((btn) => {
     pill.classList.add(state === 'Active' ? 'crit' : 'unavail');
 
     const foot = $('.tile-foot .muted', tile);
-    if (foot) foot.textContent = `Since ${clock()} · confirmed`;
-    showToast(`Alarm confirmed ${state}. Saved audit entry #42.`);
+    if (foot) foot.textContent = `Changed on screen at ${clock()} · not sent to the device`;
+    showToast(`Alarm changed on screen only. It is not connected to the device yet.`);
   });
 });
 

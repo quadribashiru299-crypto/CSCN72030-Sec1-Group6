@@ -2,14 +2,14 @@
 // Clicking a marker opens the same detail/controls the device grid would show.
 
 const devices = {
-  "01": { name: "StoreTemperatureSensor", kind: "sensor", value: "28.4", unit: "°C", status: "warn", state: "Warning", updated: "Updated 4s ago" },
-  "02": { name: "RefrigeratorTemperature", kind: "sensor", value: "3.8", unit: "°C", status: "ok", state: "Normal", updated: "Updated 4s ago" },
-  "03": { name: "CheckoutSensor", kind: "sensor", value: "3", unit: "count", status: "ok", state: "Normal", updated: "Updated 4s ago" },
-  "04": { name: "ShelfStockSensor", kind: "sensor", value: "12", unit: "count", status: "warn", state: "Warning", updated: "Updated 4s ago" },
-  "05": { name: "OccupancySensor", kind: "sensor", value: "41", unit: "people", status: "ok", state: "Normal", updated: "Updated 4s ago" },
-  "06": { name: "ShockSensor", kind: "sensor", value: "0.02", unit: "g", status: "ok", state: "Normal", updated: "Updated 4s ago" },
-  "07": { name: "SmokeDetector", kind: "sensor", value: "8.0", unit: "%", status: "crit", state: "Critical", updated: "Updated 4s ago" },
-  "08": { name: "LightingController", kind: "actuator", state: "On", detail: "80% brightness", since: "Since 14:02 · confirmed", level: 80 },
+  "01": { name: "StoreTemperatureSensor", kind: "sensor", value: "28.4", unit: "°C", status: "warn", state: "Warning", updated: "No live data yet · sample value" },
+  "02": { name: "RefrigeratorTemperature", kind: "sensor", value: "3.8", unit: "°C", status: "ok", state: "Normal", updated: "No live data yet · sample value" },
+  "03": { name: "CheckoutSensor", kind: "sensor", value: "3", unit: "count", status: "ok", state: "Normal", updated: "No live data yet · sample value" },
+  "04": { name: "ShelfStockSensor", kind: "sensor", value: "12", unit: "count", status: "warn", state: "Warning", updated: "No live data yet · sample value" },
+  "05": { name: "OccupancySensor", kind: "sensor", value: "41", unit: "people", status: "ok", state: "Normal", updated: "No live data yet · sample value" },
+  "06": { name: "ShockSensor", kind: "sensor", value: "0.02", unit: "g", status: "ok", state: "Normal", updated: "No live data yet · sample value" },
+  "07": { name: "SmokeDetector", kind: "sensor", value: "8.0", unit: "%", status: "crit", state: "Critical", updated: "No live data yet · sample value" },
+  "08": { name: "LightingController", kind: "actuator", state: "On", detail: "80% brightness", since: "No live data yet · sample state", level: 80 },
   // Live from /api/ventilation (mode + fan speed); nothing shown until the first reading.
   "09": { name: "VentilationController", kind: "actuator", state: null, value: null, status: "unavail", available: false, override: false, pending: false, updated: "Waiting for first reading…" },
   // Live from /api/checkout-station; no state is shown until the first confirmed reading.
@@ -86,8 +86,8 @@ function render(id) {
     detail.querySelectorAll("[data-seg]").forEach((btn) => {
       btn.addEventListener("click", () => {
         device.state = btn.dataset.seg;
-        device.since = "Since 14:36 · confirmed";
-        showToast(`${device.name} set to ${device.state}. Saved audit entry #43.`);
+        device.since = `Changed on screen at ${new Date().toLocaleTimeString()} · not sent to the device`;
+        showToast(`${device.name} changed on screen only. It is not connected to the device yet.`);
         render(id);
       });
     });
@@ -113,8 +113,8 @@ function render(id) {
 
   detail.querySelector("#toggleOnOff").addEventListener("click", () => {
     device.state = device.state === "On" ? "Off" : "On";
-    device.since = "Since 14:36 · confirmed";
-    showToast(`${device.name} turned ${device.state.toLowerCase()}. Saved audit entry #43.`);
+    device.since = `Changed on screen at ${new Date().toLocaleTimeString()} · not sent to the device`;
+    showToast(`${device.name} changed on screen only. It is not connected to the device yet.`);
     render(id);
   });
 }
