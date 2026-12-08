@@ -1,0 +1,231 @@
+/* SmartShop self-service kiosk screen — front-end mock for Req- KSK-001/002.
+   Layout follows the Figma reference: 1280×800 tablet, catalogue left,
+   purchase telemetry right. Light theme only, as designed. */
+
+:root {
+  --bg: #f8fafc;
+  --panel: #ffffff;
+  --panel-2: #f1f5f9;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+  --ink: #0f1c2e;
+  --accent: #14b8a6;
+  --ok: #16a34a;
+  --ok-soft: #dcfce7;
+  --warn: #d97706;
+  --warn-soft: #fef3c7;
+  --crit: #dc2626;
+  --crit-soft: #fee2e2;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.grow { flex: 1 1 auto; }
+
+/* ---------- header ---------- */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 54px;
+  padding: 0 22px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand strong { font-size: 17px; letter-spacing: -.01em; }
+.brand .muted { font-size: 13px; }
+
+.station {
+  margin-left: 60px;
+  padding: 5px 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 13px;
+}
+.clock { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.live { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+
+/* ---------- layout ---------- */
+.layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 26px;
+  padding: 22px 22px 26px;
+  max-width: 1500px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.catalog h1 { margin: 0; font-size: 27px; letter-spacing: -.02em; }
+.catalog > p { margin: 6px 0 18px; }
+
+/* ---------- product grid ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+
+.product {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 16px 18px 18px 20px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.product h2 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
+.sku { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); letter-spacing: .06em; }
+
+.stock { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.stock strong { font-size: 40px; line-height: 1.05; letter-spacing: -.03em; }
+.stock span { font-size: 13.5px; color: var(--muted); }
+
+.pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  margin-bottom: 14px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.crit { background: var(--crit-soft); color: var(--crit); }
+
+.buy {
+  margin-top: auto;
+  height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.buy:hover { background: #17293f; }
+.buy:active { transform: translateY(1px); }
+.buy[disabled] { background: #94a3b8; cursor: not-allowed; }
+
+/* ---------- banner under the grid ---------- */
+.banner {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--ok-soft);
+  border: 1px solid #bbf7d0;
+  color: #14532d;
+  font-size: 14px;
+}
+.banner.is-warn { background: var(--warn-soft); border-color: #fde68a; color: #78350f; }
+
+/* ---------- right rail ---------- */
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-left: 26px;
+  border-left: 1px solid var(--border);
+}
+.side-title { margin: 0; font-size: 25px; letter-spacing: -.02em; }
+.side > p { margin: 0 0 6px; }
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 190px;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.empty strong { font-size: 17px; }
+.empty span { color: var(--muted); }
+
+.confirm {
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+.confirm strong { display: block; color: #166534; font-size: 15px; margin-bottom: 6px; }
+.confirm p { margin: 0; font-size: 15px; line-height: 1.4; }
+
+.tcard {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  font: 13px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: #334155;
+  white-space: pre-wrap;
+}
+
+.threshold {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--warn-soft);
+  color: #78350f;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.mode { margin-top: 18px; }
+.mode-title {
+  margin: 0 0 6px;
+  font: 12px/1 ui-monospace, monospace;
+  letter-spacing: .12em;
+  font-weight: 700;
+  color: var(--muted);
+}
+.mode p { margin: 2px 0; font-size: 13px; }
+
+/* ---------- status bar ---------- */
+.status {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  height: 46px;
+  padding: 0 22px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  font: 13.5px/1 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: #475569;
+}
+
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: 1fr; }
+  .side { border-left: 0; padding-left: 0; border-top: 1px solid var(--border); padding-top: 18px; }
+  .grid { grid-template-columns: repeat(2, 1fr); }
+}
