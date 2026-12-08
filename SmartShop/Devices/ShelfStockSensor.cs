@@ -54,6 +54,50 @@ namespace SmartShop.Devices
         /// <summary>Per-item baseline is in use (as opposed to the read-only file).</summary>
         public bool HasItemInventory => _items.Count > 0;
 
+        /// <summary>
+        /// Catalog name and per-item warning threshold, mirrored by the kiosk
+        /// page (<c>data-warn</c>). Critical means out of stock.
+        /// </summary>
+        private static readonly Dictionary<string, (string Name, int WarningAt)> Catalog =
+            new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["MILK-1L"] = ("Milk 1 L", 10),
+                ["BREAD"] = ("Bread", 5),
+                ["EGGS-12"] = ("Eggs (12)", 5),
+                ["COFFEE-BEAN"] = ("Coffee Beans", 5),
+                ["WATER-1L"] = ("Water 1 L", 5),
+                ["APPLE"] = ("Apple", 5)
+            };
+
+        /// <summary>Current per-item inventory for the kiosk catalog.</summary>
+        public IReadOnlyDictionary<string, int> GetInventory() => _items;
+
+        /// <summary>
+        /// Builds per-item restock levels for the HMI. Items below their warning
+        /// threshold are Warning; a zero count is Critical (out of stock).
+        /// </summary>
+        public IReadOnlyList<RestockAlert> GetRestockAlerts()
+        {
+            var alerts = new List<RestockAlert>();
+
+            foreach ((string itemId, (string name, int warningAt)) in Catalog)
+            {
+                _items.TryGetValue(itemId, out int stock);
+                string level = stock <= 0
+                    ? RestockAlert.LevelCritical
+                    : stock <= warningAt
+                        ? RestockAlert.LevelWarning
+                        : RestockAlert.LevelNormal;
+
+                alerts.Add(new RestockAlert(itemId, name, stock, warningAt, level));
+            }
+
+            return alerts.OrderBy(alert => alert.Level != RestockAlert.LevelCritical)
+                .ThenBy(alert => alert.Level != RestockAlert.LevelWarning)
+                .ThenBy(alert => alert.ItemId)
+                .ToList();
+        }
+
         public ShelfStockSensor(
             string dataFilePath,
             string? itemsFilePath = null,

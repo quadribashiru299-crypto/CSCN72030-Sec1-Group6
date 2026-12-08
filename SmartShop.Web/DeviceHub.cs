@@ -1,0 +1,124 @@
+using SmartShop.Core;
+using SmartShop.Devices;
+using SmartShop.Models;
+
+namespace SmartShop.Web;
+
+/// <summary>
+/// Builds the in-memory device registry used by the Minimal API host and HMI.
+/// All telemetry reads and actuator commands flow through this hub instead of
+/// leaving mock state in the browser.
+/// </summary>
+public sealed class DeviceHub
+{
+    private readonly List<Device> _devices;
+
+    public DeviceHub(string dataDirectory)
+    {
+        string Data(string fileName) => Path.Combine(dataDirectory, fileName);
+
+        _devices = new List<Device>
+        {
+            new StoreTemperatureSensor(Data("store_temperature_sensor.txt")),
+            new RefrigeratorTemperature(Data("refrigerator_temperature.txt")),
+            new CheckoutSensor(Data("checkout_sensor.txt")),
+            new ShelfStockSensor(
+                Data("shelf_stock_sensor.txt"),
+                Data("shelf_items.txt")),
+            new OccupancySensor(Data("occupancy_sensor.txt")),
+            new ShockSensor(Data("shock_sensor.txt")),
+            new SmokeDetector(Data("smoke_detector.txt")),
+            new LightingController(8, "LightingController", isOn: true, brightnessPercent: 80),
+            new VentilationController(9, "VentilationController", "Auto", fanSpeedPercent: 62),
+            new CheckoutStationController(Data("checkout_station.txt"), deviceId: 10),
+            new EntranceLockController(Data("entrance_lock.txt")),
+            new AlarmController(Data("alarm_controller.txt"))
+        };
+    }
+
+    public IReadOnlyList<Device> Devices => _devices;
+
+    public Device? Find(int deviceId) =>
+        _devices.FirstOrDefault(device => device.DeviceId == deviceId);
+
+    public void Refresh()
+    {
+        foreach (Device device in _devices)
+        {
+            device.ReadData();
+        }
+    }
+
+    public IReadOnlyList<object> Snapshot() =>
+        _devices.OrderBy(device => device.DeviceId).Select(ToDto).ToList();
+
+    public object? FindSnapshot(int deviceId) =>
+        _devices.FirstOrDefault(device => device.DeviceId == deviceId) is { } device
+            ? ToDto(device)
+            : null;
+
+    public CommandResult SendCommand(int deviceId, string requestedState, string adminUserId)
+    {
+        if (Find(deviceId) is not Controller controller)
+        {
+            return new CommandResult(false, string.Empty, "Selected device is not a controllable actuator.");
+        }
+
+        return controller.SetConfig(new CommandRequest(deviceId, requestedState, adminUserId));
+    }
+
+    public KioskPurchaseResult Purchase(string itemId, int stationId)
+    {
+        var shelf = _devices.OfType<ShelfStockSensor>().First();
+        var checkout = _devices.OfType<CheckoutSensor>().First();
+
+        if (!shelf.TryRemoveStock(itemId, 1, out string? errorMessage))
+        {
+            return new KioskPurchaseResult(false, errorMessage ?? "Purchase was rejected.");
+        }
+
+        TelemetryPayload checkoutTelemetry = checkout.RecordTransaction();
+        var purchaseEvent = new PurchaseEvent(itemId, -1, stationId);
+        return new KioskPurchaseResult(true, $"Purchased 1 unit of {itemId}.", purchaseEvent, checkoutTelemetry);
+    }
+
+    public object Inventory() =>
+        _devices.OfType<ShelfStockSensor>().First().GetInventory();
+
+    /// <summary>Per-item shelf levels that need an administrator restock decision.</summary>
+    public IReadOnlyList<RestockAlert> RestockAlerts() =>
+        _devices.OfType<ShelfStockSensor>()
+            .First()
+            .GetRestockAlerts()
+            .Where(alert => alert.Level is RestockAlert.LevelWarning or RestockAlert.LevelCritical)
+            .ToList();
+
+    private static object ToDto(Device device)
+    {
+        Controller? controller = device as Controller;
+        Sensor? sensor = device as Sensor;
+        TelemetryPayload? controllerTelemetry = controller?.GetTelemetry();
+        double? value = sensor is not null
+            ? sensor.Value
+            : controllerTelemetry?.Value;
+        string unit = sensor is not null ? sensor.Unit : controllerTelemetry?.Unit ?? "bool";
+
+        return new
+        {
+            id = device.DeviceId,
+            name = device.DeviceName,
+            className = device.GetType().Name,
+            kind = controller is null ? "sensor" : "actuator",
+            value,
+            unit,
+            status = (int)device.Status,
+            statusLabel = device.Status.ToString(),
+            available = device.IsDataAvailable,
+            timestamp = device.LastUpdated,
+            state = controller?.CurrentConfig.State,
+            config = controller is null
+                ? null
+                : new { state = controller.CurrentConfig.State, value = controller.CurrentConfig.Value }
+        };
+    }
+}

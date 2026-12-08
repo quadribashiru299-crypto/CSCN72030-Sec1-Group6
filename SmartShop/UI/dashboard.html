@@ -59,7 +59,7 @@
     </svg>
   </button>
   <span class="avatar">WM</span>
-  <button class="link-btn" type="button">Sign out</button>
+  <button class="link-btn" id="signOut" type="button">Sign out</button>
 </header>
 
 <main>
@@ -74,6 +74,14 @@
       </svg>
       <strong>Store 01</strong><i>·</i><span class="muted">Simulation</span>
     </div>
+  </div>
+
+  <div class="restock-banner" id="restockBanner" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M12 3l10 18H2Z" /><path d="M12 10v4" /><path d="M12 17h.01" />
+    </svg>
+    <strong>Restock needed</strong>
+    <span id="restockBannerText"></span>
   </div>
 
   <section class="kpis" aria-label="Status summary">

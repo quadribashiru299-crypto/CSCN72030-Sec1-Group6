@@ -163,6 +163,19 @@ main { padding: 22px 24px 26px; max-width: 1600px; margin: 0 auto; }
 }
 .store-chip i { font-style: normal; color: var(--muted); }
 
+/* ---------- restock banner ---------- */
+.restock-banner {
+  display: flex; align-items: center; gap: 10px;
+  margin: 14px 0 0; padding: 12px 14px; border-radius: 10px;
+  border: 1px solid var(--border); border-left: 3px solid var(--warn);
+  background: var(--warn-soft); font-size: 13px;
+}
+.restock-banner.crit { border-left-color: var(--crit); background: var(--crit-soft); }
+.restock-banner svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--warn); }
+.restock-banner.crit svg { color: var(--crit); }
+.restock-banner strong { font-size: 13px; }
+.restock-banner span { color: var(--muted); }
+
 /* ---------- KPI ---------- */
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 20px 0; }
 .kpi {

@@ -48,6 +48,18 @@ body {
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
+.exit-btn {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.exit-btn:hover { color: var(--text); border-color: var(--muted); }
+
 .brand { display: flex; align-items: baseline; gap: 10px; }
 .brand strong { font-size: 17px; letter-spacing: -.01em; }
 .brand .muted { font-size: 13px; }

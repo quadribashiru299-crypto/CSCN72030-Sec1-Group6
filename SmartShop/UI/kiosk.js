@@ -1,13 +1,15 @@
-// SmartShop kiosk screen — presentation-only simulation.
-// Mirrors KioskPurchaseSimulator behaviour (REQ-KSK-001/002) without touching
-// the device objects or SQLite: the stock counter, the checkout activity and
-// the telemetry cards are all local state.
+// SmartShop kiosk — purchase flow connected to the backend shelf stock and checkout sensors.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 const STATION_ID = 1;
+
+const signOut = document.getElementById('signOut');
+if (signOut) signOut.addEventListener('click', () => { window.location.href = 'login.html'; });
+
 let activityCount = 0;
+let lastCheckoutValue = null;
 
 function now() {
   return new Date().toTimeString().slice(0, 8);
@@ -33,61 +35,126 @@ function paintPill(card, status) {
   pill.textContent = status.label;
 }
 
+function renderCard(card, stock) {
+  const warnAt = Number(card.dataset.warn);
+  const status = statusFor(stock, warnAt);
+
+  card.dataset.stock = String(stock);
+  $('.stock strong', card).textContent = String(stock);
+  paintPill(card, status);
+  $('.buy', card).disabled = stock <= 0;
+}
+
+async function refreshInventory() {
+  const response = await fetch('/api/kiosk/inventory', { cache: 'no-store' });
+  if (!response.ok) throw new Error('Inventory request failed.');
+
+  const inventory = await response.json();
+  $$('.product').forEach((card) => {
+    const sku = card.dataset.sku;
+    if (Object.prototype.hasOwnProperty.call(inventory, sku)) {
+      renderCard(card, Number(inventory[sku]));
+    }
+  });
+}
+
+async function refreshCheckout() {
+  const response = await fetch('/api/devices', { cache: 'no-store' });
+  if (!response.ok) throw new Error('Telemetry request failed.');
+
+  const devices = await response.json();
+  const checkout = devices.find((device) => device.id === 3);
+  if (checkout?.value !== undefined && checkout?.value !== null) {
+    activityCount = Number(checkout.value);
+    lastCheckoutValue = activityCount;
+  }
+}
+
+async function loadLiveState() {
+  try {
+    await Promise.all([refreshInventory(), refreshCheckout()]);
+  } catch (error) {
+    $('#statusText').textContent = error.message;
+  }
+}
+
+function paintPurchasePanel(card, before, after, status) {
+  const sku = card.dataset.sku;
+  const name = card.dataset.name;
+
+  $('#empty').hidden = true;
+  $('#confirm').hidden = false;
+  $('#confirmText').textContent = `Purchased 1 unit of ${sku} at station ${STATION_ID}.`;
+
+  $('#telemetry').hidden = false;
+  $('#shelfFrom').textContent = String(before);
+  $('#shelfTo').textContent = String(after);
+  $('#shelfState').textContent = status.label;
+  $('#actCount').textContent = String(activityCount);
+  $('#actTime').textContent = now();
+  $('#actPrev').textContent = String(Math.max(activityCount - 1, 0));
+  $('#actNow').textContent = String(activityCount);
+
+  const threshold = $('#threshold');
+  if (status.cls === 'ok') {
+    threshold.hidden = true;
+  } else {
+    threshold.hidden = false;
+    threshold.textContent = `Below warning threshold (${Number(card.dataset.warn) + 1})`;
+  }
+
+  $('#sideSub').textContent = 'Latest simulation event';
+
+  const banner = $('#banner');
+  banner.hidden = false;
+  banner.classList.toggle('is-warn', status.cls !== 'ok');
+  banner.textContent = status.cls === 'ok'
+    ? 'Stock reduced · Checkout activity published'
+    : `Stock reduced · ${name} is now ${status.label.toLowerCase()} · Checkout activity published`;
+
+  $('#statusText').textContent =
+    `PurchaseEvent { ItemId: ${sku}, QuantityDelta: -1, StationId: ${STATION_ID} }`;
+}
+
 $$('.product').forEach((card) => {
   const button = $('.buy', card);
 
-  button.addEventListener('click', () => {
+  button.addEventListener('click', async () => {
     const sku = card.dataset.sku;
-    const name = card.dataset.name;
     const warnAt = Number(card.dataset.warn);
     const before = Number(card.dataset.stock);
 
     if (before <= 0) return;
+    button.disabled = true;
 
-    const after = before - 1;
-    card.dataset.stock = String(after);
-    $('.stock strong', card).textContent = String(after);
+    try {
+      const response = await fetch('/api/kiosk/purchase', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ itemId: sku, stationId: STATION_ID })
+      });
 
-    const status = statusFor(after, warnAt);
-    paintPill(card, status);
-    button.disabled = after === 0;
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Purchase was rejected.');
 
-    activityCount += 1;
+      if (result.checkoutTelemetry?.value !== undefined && result.checkoutTelemetry?.value !== null) {
+        activityCount = Number(result.checkoutTelemetry.value);
+      }
 
-    // --- Last purchase panel ---
-    $('#empty').hidden = true;
-    $('#confirm').hidden = false;
-    $('#confirmText').textContent = `Purchased 1 unit of ${sku} at station ${STATION_ID}.`;
+      await refreshInventory();
+      await refreshCheckout();
 
-    $('#telemetry').hidden = false;
-    $('#shelfFrom').textContent = String(before);
-    $('#shelfTo').textContent = String(after);
-    $('#shelfState').textContent = status.label;
-    $('#actCount').textContent = String(activityCount);
-    $('#actTime').textContent = now();
-    $('#actPrev').textContent = String(activityCount - 1);
-    $('#actNow').textContent = String(activityCount);
-
-    const threshold = $('#threshold');
-    if (status.cls === 'normal' || status.cls === 'ok') {
-      threshold.hidden = true;
-    } else {
-      threshold.hidden = false;
-      threshold.textContent = `Below warning threshold (${warnAt + 1})`;
+      const after = Number(card.dataset.stock);
+      paintPurchasePanel(card, before, after, statusFor(after, warnAt));
+    } catch (error) {
+      button.disabled = false;
+      $('#banner').hidden = false;
+      $('#banner').classList.add('is-warn');
+      $('#banner').textContent = error.message;
+      $('#statusText').textContent = `Purchase failed: ${error.message}`;
     }
-
-    $('#sideSub').textContent = 'Latest simulation event';
-
-    // --- banner under the grid ---
-    const banner = $('#banner');
-    banner.hidden = false;
-    banner.classList.toggle('is-warn', status.cls !== 'ok');
-    banner.textContent = status.cls === 'ok'
-      ? 'Stock reduced · Checkout activity published'
-      : `Stock reduced · ${name} is now ${status.label.toLowerCase()} · Checkout activity published`;
-
-    // --- status bar mirrors the published PurchaseEvent ---
-    $('#statusText').textContent =
-      `PurchaseEvent { ItemId: ${sku}, QuantityDelta: -1, StationId: ${STATION_ID} }`;
   });
 });
+
+loadLiveState();
+setInterval(loadLiveState, 1000);
