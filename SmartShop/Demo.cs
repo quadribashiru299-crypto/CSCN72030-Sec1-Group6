@@ -102,6 +102,42 @@ namespace SmartShop
             printCommandResult(res);
             //Console.Write("\n");
 
+            Console.WriteLine("Reading all devices every 4 seconds. Press any key to stop.\n");
+            Device[] simulated =
+            {
+                new StoreTemperatureSensor("Data/store_temperature_sensor.txt"),
+                new RefrigeratorTemperature("Data/refrigerator_temperature.txt"),
+                new ShelfStockSensor("Data/shelf_stock_sensor.txt"),
+                new CheckoutSensor("Data/checkout_sensor.txt"),
+                new OccupancySensor("Data/occupancy_sensor.txt"),
+                new ShockSensor("Data/shock_sensor.txt"),
+                smokeDetector,
+                new CheckoutStationController("Data/checkout_station.txt"),
+                new EntranceLockController("Data/entrance_lock.txt"),
+                alarmController,
+
+                // these two have no data file, so their values stay the same
+                new LightingController(8, "Lighting", true, 80),
+                new VentilationController(9, "Ventilation", "Auto", 50)
+            };
+
+            while (!Console.KeyAvailable)
+            {
+                foreach (Device device in simulated)
+                {
+                    // these three already read inside GetTelemetry()
+                    // if (device is not (StoreTemperatureSensor or RefrigeratorTemperature or ShelfStockSensor))
+                    // {
+                    //     device.ReadData();
+                    // }
+                    Console.WriteLine(device.GetType().Name);
+                    messageBus.Publish(device.GetTelemetry());
+                }
+                Thread.Sleep(4000);
+            }
+            Console.ReadKey(true);
+
+
             Console.WriteLine("\n==================================================");
             Console.WriteLine("       SmartShop Demo finished successfully       ");
             Console.WriteLine("==================================================\n");

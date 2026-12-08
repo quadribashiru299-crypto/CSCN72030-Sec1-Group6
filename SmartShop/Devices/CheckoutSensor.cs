@@ -141,6 +141,7 @@ namespace SmartShop.Devices
         /// <summary>Publishes the shared telemetry structure (REQ-INT-TEL-001).</summary>
         public override TelemetryPayload GetTelemetry()
         {
+            this.ReadData();
             return new TelemetryPayload(DeviceId, Value, Unit, Status, IsDataAvailable)
             {
                 Timestamp = LastUpdated == default ? DateTime.UtcNow : LastUpdated
