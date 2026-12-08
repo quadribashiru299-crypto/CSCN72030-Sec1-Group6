@@ -4,6 +4,7 @@ using System.Text;
 using SmartShop.Core;
 using SmartShop.Devices;
 using SmartShop.Models;
+using SmartShop.Storage;
 
 // PowerShell comand: dotnet publish -c Release -o ./ReleaseCandidate
 
@@ -56,6 +57,8 @@ namespace SmartShop
 
             Console.WriteLine($"Adding {messageReceiver.name} to the subscriber list of the message bus...");
             messageBus.Subscribe(messageReceiver.ReceiveTelemetry, messageReceiver.name);
+            LoggingService logging = new(new Logger("Data/smartshop.db"), messageBus);
+            messageBus.Subscribe(logging.LogTelemetry, "Logger");
             Console.WriteLine($"{messageReceiver.name} is now subscribing to the message bus.\n");
 
             Console.WriteLine("Inicialing simulated devices...");
@@ -83,23 +86,21 @@ namespace SmartShop
 
             Console.WriteLine("Simulating sending a CommandRequest to AlarmController...\n");
             CommandRequest cmd = new(alarmController.DeviceId, "Inactive", "this_is_admin_fr");
-            CommandResult res = alarmController.SetConfig(cmd);
+            CommandResult res = logging.Execute(alarmController, cmd);
             Console.WriteLine("CommandRequest sent.\n");
             printCommandRequest(cmd);
             Console.WriteLine("CommandResult received.\n");
             printCommandResult(res);
             //Console.Write("\n");
-            messageBus.Publish(alarmController.GetTelemetry());
 
             Console.WriteLine("Simulating sending a CommandRequest to AlarmController...\n");
             cmd = new(alarmController.DeviceId, "Active", "this_is_admin_fr");
-            res = alarmController.SetConfig(cmd);
+            res = logging.Execute(alarmController, cmd);
             Console.WriteLine("CommandRequest sent.\n");
             printCommandRequest(cmd);
             Console.WriteLine("CommandResult received.\n");
             printCommandResult(res);
             //Console.Write("\n");
-            messageBus.Publish(alarmController.GetTelemetry());
 
             Console.WriteLine("\n==================================================");
             Console.WriteLine("       SmartShop Demo finished successfully       ");
