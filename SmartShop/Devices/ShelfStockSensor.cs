@@ -65,7 +65,6 @@ namespace SmartShop.Devices
                 throw new ArgumentNullException(nameof(startingInventoryPath));
             }
 
-            SimulationFilePath = startingInventoryPath;
             DeviceId = deviceId;
             DeviceName = "Shelf Stock Level";
             Unit = DefaultUnit;
