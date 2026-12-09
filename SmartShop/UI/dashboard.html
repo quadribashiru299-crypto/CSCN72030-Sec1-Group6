@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SmartShop HMI Dashboard</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="dashboard.css" />
+<link rel="stylesheet" href="dashboard.css?v=2" />
 </head>
 <body>
 
@@ -168,7 +168,11 @@
 
       <div class="sec-head">
         <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v8" /><circle cx="12" cy="16" r="4" /></svg>Actuators (5)</h2>
-        <span class="muted small">Administrator control enabled</span>
+        <div class="mode-switch" role="group" aria-label="Control mode">
+          <span class="mode-label">Control mode</span>
+          <button class="mode-btn is-on" type="button" data-mode="Manual">Manual</button>
+          <button class="mode-btn" type="button" data-mode="Automatic">Automatic</button>
+        </div>
       </div>
 
       <div class="grid actuators">
@@ -322,6 +326,6 @@
   </section>
 </div>
 
-<script src="dashboard.js"></script>
+<script src="dashboard.js?v=2"></script>
 </body>
 </html>

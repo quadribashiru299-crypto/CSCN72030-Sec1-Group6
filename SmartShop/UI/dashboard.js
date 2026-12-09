@@ -10,6 +10,7 @@ let restockAlerts = [];
 let baseWarnings = 0;
 let baseCritical = 0;
 let lastAlertKey = '';
+let controlMode = 'Manual';
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (char) => ({
@@ -193,6 +194,8 @@ function applySnapshot(devices) {
     else paintActuator(tile, device);
   });
 
+  paintLocking(devices);
+
   const sensorDevices = devices.filter((device) => device.kind === 'sensor');
   const reporting = sensorDevices.filter((device) => device.available).length;
   baseWarnings = devices.filter((device) => device.available && device.status === 1).length;
@@ -216,6 +219,68 @@ function paintKpis() {
   if (kpis[2]) $('strong', kpis[2]).textContent = String(critical);
 }
 
+// --- manual / automatic control mode --------------------------------------
+function paintLocking(devices) {
+  devices.forEach((device) => {
+    const tile = tileFor(device.id);
+    if (!tile) return;
+
+    const locked = !!device.manualLocked;
+    tile.classList.toggle('is-locked', locked);
+
+    $$('.slider, .seg-btn, [data-toggle], [data-alarm], .btn', tile).forEach((el) => {
+      el.disabled = locked;
+    });
+
+    let note = $('.locked-note', tile);
+    if (locked) {
+      if (!note) {
+        note = document.createElement('span');
+        note.className = 'locked-note muted small';
+        $('.tile-foot', tile)?.append(note);
+      }
+      note.textContent = 'Automatic · manual locked';
+    } else if (note) {
+      note.remove();
+    }
+  });
+}
+
+async function refreshControlMode() {
+  try {
+    const response = await fetch('/api/control-mode', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    controlMode = data.mode;
+    $$('.mode-btn').forEach((btn) => btn.classList.toggle('is-on', btn.dataset.mode === controlMode));
+  } catch (error) {
+    showToast(`Cannot reach control mode: ${error.message}`, true);
+  }
+}
+
+$$('.mode-btn').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const mode = btn.dataset.mode;
+    if (mode === controlMode) return;
+
+    try {
+      const response = await fetch('/api/control-mode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode })
+      });
+      if (!response.ok) throw new Error('Could not set control mode.');
+      const data = await response.json();
+      controlMode = data.mode;
+      $$('.mode-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.mode === controlMode));
+      showToast(`Control mode: ${controlMode}.`);
+      await refreshDevices();
+    } catch (error) {
+      showToast(error.message, true);
+    }
+  });
+});
+
 async function refreshDevices() {
   try {
     const response = await fetch('/api/devices', { cache: 'no-store' });
@@ -226,6 +291,7 @@ async function refreshDevices() {
   }
 }
 
+refreshControlMode();
 refreshDevices();
 setInterval(refreshDevices, 1000);
 
@@ -325,6 +391,11 @@ async function sendCommand(deviceId, requestedState) {
   const device = devicesById.get(deviceId);
   const tile = tileFor(deviceId);
   const name = device?.className ?? tile?.querySelector('.name')?.textContent ?? `Device ${deviceId}`;
+
+  if (device?.manualLocked) {
+    showToast(`${name} is locked in Automatic mode. Switch to Manual to override.`, true);
+    return;
+  }
 
   try {
     const response = await fetch('/api/command', {
