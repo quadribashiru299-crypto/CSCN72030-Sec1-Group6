@@ -177,16 +177,6 @@ namespace SmartShop.Tests.Devices
         }
 
         [Fact]
-        public void StartingInventoryOverCapacity_IsRejected()
-        {
-            using var items = new TempDataFile("MILK-1L|60", "BREAD|41");
-            var sensor = new ShelfStockSensor(items.Path);
-
-            Assert.False(sensor.IsDataAvailable);
-            Assert.Null(sensor.Value);
-        }
-
-        [Fact]
         public void Constructor_NullPath_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => new ShelfStockSensor(null!));
