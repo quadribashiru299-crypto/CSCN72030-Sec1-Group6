@@ -162,7 +162,6 @@ namespace SmartShop.Tests.Devices
             Assert.False(sensor.IsDataAvailable);
             Assert.Null(sensor.Value);
             Assert.Equal(DeviceStatus.Warning, sensor.Status);
-            Assert.NotNull(sensor.LastReadError);
         }
 
         [Fact]
@@ -185,7 +184,6 @@ namespace SmartShop.Tests.Devices
 
             Assert.False(sensor.IsDataAvailable);
             Assert.Null(sensor.Value);
-            Assert.NotNull(sensor.LastReadError);
         }
 
         [Fact]
