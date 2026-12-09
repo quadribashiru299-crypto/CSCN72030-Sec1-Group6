@@ -17,54 +17,50 @@ namespace SmartShop.Services
         public const int DefaultStationId = 1;
 
         private readonly CheckoutSensor _checkoutSensor;
-        private readonly IShelfStock _shelfStock;
+        private readonly ShelfStockSensor _shelfStockSensor;
 
         public int StationId { get; }
 
-        /// <summary>Raised after every successful simulated purchase, for SQLite logging.</summary>
-        public event Action<PurchaseEvent>? PurchaseCompleted;
-
-        public KioskPurchaseSimulator(CheckoutSensor checkoutSensor, IShelfStock shelfStock,
+        public KioskPurchaseSimulator(CheckoutSensor checkoutSensor, ShelfStockSensor shelfStockSensor,
                                       int stationId = DefaultStationId)
         {
             _checkoutSensor = checkoutSensor ?? throw new ArgumentNullException(nameof(checkoutSensor));
-            _shelfStock = shelfStock ?? throw new ArgumentNullException(nameof(shelfStock));
+            _shelfStockSensor = shelfStockSensor ?? throw new ArgumentNullException(nameof(shelfStockSensor));
             StationId = stationId;
         }
 
         /// <summary>
-        /// Simulates buying <paramref name="quantity"/> units of an item in one click.
-        /// If the shelf cannot supply the item, nothing is changed and the result explains why.
+        /// Buys the given number of units of an item. If the shelf cannot supply them,
+        /// nothing changes, nothing is published and the result explains why.
         /// </summary>
-        public KioskPurchaseResult SimulatePurchase(string itemId, int quantity = 1)
+        public CommandResult SimulatePurchase(string itemId, int quantity, MessageBus bus)
         {
             if (string.IsNullOrWhiteSpace(itemId))
             {
-                return new KioskPurchaseResult(false, "Choose an item to purchase.");
+                return new CommandResult(false, "Not purchased", "Choose an item to purchase.");
             }
+
             if (quantity < 1)
             {
-                return new KioskPurchaseResult(false, "Quantity must be at least 1.");
+                return new CommandResult(false, "Not purchased", "Quantity must be at least 1.");
             }
 
             string item = itemId.Trim();
-            if (!_shelfStock.TryRemoveStock(item, quantity, out string? stockError))
+            string? stockError = null;
+            bool removed = _shelfStockSensor.TryRemoveStock(item, quantity, out stockError);
+
+            if (removed == false)
             {
-                return new KioskPurchaseResult(false,
-                    $"Purchase not completed: {stockError ?? "the shelf could not supply this item."}");
+                return new CommandResult(false, "Not purchased", stockError);
             }
 
-            var purchase = new PurchaseEvent(item, -quantity, StationId);
-            TelemetryPayload checkoutTelemetry = _checkoutSensor.RecordTransaction(purchase.Timestamp);
+            TelemetryPayload shelfTelemetry = _shelfStockSensor.GetTelemetry();
+            TelemetryPayload checkoutTelemetry = _checkoutSensor.RecordTransaction();
 
-            PurchaseCompleted?.Invoke(purchase);
+            bus.Publish(shelfTelemetry);
+            bus.Publish(checkoutTelemetry);
 
-            string units = quantity == 1 ? "unit" : "units";
-            return new KioskPurchaseResult(true,
-                $"Purchased {quantity} {units} of {item} at station {StationId}. " +
-                "Updated: ShelfStockSensor (stock reduced) and CheckoutSensor (checkout activity).",
-                purchase,
-                checkoutTelemetry);
+            return new CommandResult(true, "Purchased " + quantity + " x " + item);
         }
     }
 }
