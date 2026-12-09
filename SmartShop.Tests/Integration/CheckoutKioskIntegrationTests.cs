@@ -195,7 +195,7 @@ namespace SmartShop.Tests.Integration
         public void KioskPurchase_WhileSensorFileMissing_StillRecordsActivity()
         {
             var sensor = new CheckoutSensor(TempDataFile.MissingPath());
-            var shelf = CreateShelf("MILK-1L");
+            var shelf = CreateShelf("MILK-1L|1");
             var kiosk = new KioskPurchaseSimulator(sensor, shelf);
             MessageBus bus = new();
             sensor.ReadData(); // unavailable, no crash
