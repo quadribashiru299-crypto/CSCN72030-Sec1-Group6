@@ -16,30 +16,18 @@ namespace SmartShop.Tests.Integration
         private const string Admin = "admin-01";
 
         /// <summary>
-        /// In-memory shelf used until ShelfStockSensor (Weiming) is merged to main;
-        /// it follows the same IShelfStock contract the real sensor implements.
+        /// Real ShelfStockSensor built from a starting inventory. The sensor reads the
+        /// file once, so the temporary file can be removed right away.
         /// </summary>
-        private sealed class InMemoryShelf : IShelfStock
+        
+        private static ShelfStockSensor CreateShelf(params string[] lines)
         {
-            public Dictionary<string, int> Stock { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-            public bool TryRemoveStock(string itemId, int quantity, out string? errorMessage)
-            {
-                if (!Stock.TryGetValue(itemId, out int available))
-                {
-                    errorMessage = $"Unknown item '{itemId}'.";
-                    return false;
-                }
-                if (available < quantity)
-                {
-                    errorMessage = $"Only {available} left.";
-                    return false;
-                }
-                Stock[itemId] = available - quantity;
-                errorMessage = null;
-                return true;
-            }
+            TempDataFile file = new TempDataFile(lines);
+            ShelfStockSensor shelf = new ShelfStockSensor(file.Path);
+            file.Dispose();
+            return shelf;
         }
+
 
         /// <summary>Path of a simulation file copied to the test output from SmartShop/Data.</summary>
         private static string ShippedDataFile(string fileName)
@@ -124,21 +112,20 @@ namespace SmartShop.Tests.Integration
         {
             using var file = new TempDataFile("5");
             var sensor = new CheckoutSensor(file.Path);
-            var shelf = new InMemoryShelf();
-            shelf.Stock["MILK-1L"] = 3;
+            var shelf = CreateShelf("MILK-1L|3");
             var kiosk = new KioskPurchaseSimulator(sensor, shelf);
+            MessageBus bus = new();
+
 
             sensor.ReadData(); // 5 customers: Normal
 
-            KioskPurchaseResult result = kiosk.SimulatePurchase("MILK-1L");
+            CommandResult result = kiosk.SimulatePurchase("MILK-1L", 1, bus);
 
-            Assert.True(result.IsSuccess, result.Message);
-            Assert.Equal(2, shelf.Stock["MILK-1L"]);
+            Assert.True(result.IsSuccess, result.ErrorMessage);
+            Assert.Equal(2, shelf.TotalItems);
             Assert.Equal(6, sensor.Value);
             Assert.Equal(1, sensor.TotalTransactions);
-            Assert.NotNull(result.CheckoutTelemetry);
-            Assert.Equal(6, result.CheckoutTelemetry!.Value);
-            Assert.Equal(DeviceStatus.Warning, result.CheckoutTelemetry.Status); // crossed HighWarning (6)
+            Assert.Equal(DeviceStatus.Warning, sensor.Status); // crossed HighWarning (6)
         }
 
         // IT-KSK-02
@@ -147,21 +134,21 @@ namespace SmartShop.Tests.Integration
         {
             using var file = new TempDataFile("2");
             var sensor = new CheckoutSensor(file.Path);
-            var shelf = new InMemoryShelf();
-            shelf.Stock["MILK-1L"] = 1;
+            ShelfStockSensor shelf = CreateShelf("MILK-1L|1");
+            var bus = new MessageBus();
+            var published = new List<TelemetryPayload>();
+            bus.Subscribe(payload => published.Add(payload), "test listener");
             var kiosk = new KioskPurchaseSimulator(sensor, shelf);
-            var logged = new List<PurchaseEvent>();
-            kiosk.PurchaseCompleted += logged.Add;
             sensor.ReadData();
 
-            KioskPurchaseResult result = kiosk.SimulatePurchase("MILK-1L", quantity: 2);
+            CommandResult result = kiosk.SimulatePurchase("MILK-1L", 2, bus);
 
             Assert.False(result.IsSuccess);
-            Assert.Contains("Purchase not completed", result.Message);
-            Assert.Equal(1, shelf.Stock["MILK-1L"]);
+            Assert.NotNull(result.ErrorMessage);
+            Assert.Equal(1, shelf.TotalItems);
             Assert.Equal(2, sensor.Value);
             Assert.Equal(0, sensor.TotalTransactions);
-            Assert.Empty(logged);
+            Assert.Equal(0, published.Count);
         }
 
         // IT-KSK-03
@@ -169,18 +156,19 @@ namespace SmartShop.Tests.Integration
         public void KioskPurchase_RaisesPurchaseCompleted_ForLogging()
         {
             var sensor = new CheckoutSensor(TempDataFile.MissingPath());
-            var shelf = new InMemoryShelf();
-            shelf.Stock["BREAD"] = 10;
-            var kiosk = new KioskPurchaseSimulator(sensor, shelf, stationId: 2);
-            var logged = new List<PurchaseEvent>();
-            kiosk.PurchaseCompleted += logged.Add;
+            ShelfStockSensor shelf = CreateShelf("BREAD|10");
+            var bus = new MessageBus();
+            var published = new List<TelemetryPayload>();
+            bus.Subscribe(payload => published.Add(payload), "test listener");
+            var kiosk = new KioskPurchaseSimulator(sensor, shelf);
 
-            kiosk.SimulatePurchase("BREAD", quantity: 3);
+            kiosk.SimulatePurchase("BREAD", 3, bus);
 
-            PurchaseEvent purchase = Assert.Single(logged);
-            Assert.Equal("BREAD", purchase.ItemId);
-            Assert.Equal(-3, purchase.QuantityDelta);
-            Assert.Equal(2, purchase.StationId);
+            Assert.Equal(2, published.Count);
+            Assert.Equal(ShelfStockSensor.DefaultDeviceId, published[0].DeviceId);
+            Assert.Equal(7, published[0].Value);
+            Assert.Equal(CheckoutSensor.DefaultDeviceId, published[1].DeviceId);
+            Assert.Equal(1, published[1].Value);
         }
 
         // IT-KSK-04
@@ -189,15 +177,15 @@ namespace SmartShop.Tests.Integration
         {
             using var file = new TempDataFile("3", "1");
             var sensor = new CheckoutSensor(file.Path);
-            var shelf = new InMemoryShelf();
-            shelf.Stock["EGGS"] = 5;
+            ShelfStockSensor shelf = CreateShelf("EGGS|5");
             var kiosk = new KioskPurchaseSimulator(sensor, shelf);
+            MessageBus bus = new MessageBus();
 
-            sensor.ReadData();              // 3
-            kiosk.SimulatePurchase("EGGS"); // 4
+            sensor.ReadData();                 // 3
+            kiosk.SimulatePurchase("EGGS", 1, bus); // 4
             Assert.Equal(4, sensor.Value);
 
-            sensor.ReadData();              // next looped record replaces it
+            sensor.ReadData();                 // next looped record replaces it
             Assert.Equal(1, sensor.Value);
             Assert.Equal(1, sensor.TotalTransactions); // purchase count is kept
         }
@@ -207,16 +195,38 @@ namespace SmartShop.Tests.Integration
         public void KioskPurchase_WhileSensorFileMissing_StillRecordsActivity()
         {
             var sensor = new CheckoutSensor(TempDataFile.MissingPath());
-            var shelf = new InMemoryShelf();
-            shelf.Stock["MILK-1L"] = 1;
+            var shelf = CreateShelf("MILK-1L");
             var kiosk = new KioskPurchaseSimulator(sensor, shelf);
+            MessageBus bus = new();
             sensor.ReadData(); // unavailable, no crash
 
-            KioskPurchaseResult result = kiosk.SimulatePurchase("MILK-1L");
+            CommandResult result = kiosk.SimulatePurchase("MILK-1L", 1, bus);
 
             Assert.True(result.IsSuccess);
             Assert.True(sensor.IsDataAvailable);
             Assert.Equal(1, sensor.Value);
+        }
+
+        [Fact]
+        public void ShippedShelfStartingFile_LoadsAndIsNormal_AndOnlyChangesThroughPurchases()
+        {
+            var shelf = new ShelfStockSensor(ShippedDataFile("shelf_items.txt"));
+            var sensor = new CheckoutSensor(TempDataFile.MissingPath());
+            var kiosk = new KioskPurchaseSimulator(sensor, shelf);
+            MessageBus bus = new();
+
+            Assert.True(shelf.IsDataAvailable);
+            Assert.Equal(DeviceStatus.Normal, shelf.Status);
+            int startingTotal = shelf.TotalItems;
+
+            for (int i = 0; i < 20; i++)
+            {
+                shelf.ReadData();
+            }
+            Assert.Equal(startingTotal, shelf.TotalItems);
+
+            kiosk.SimulatePurchase("MILK-1L", 2, bus);
+            Assert.Equal(startingTotal - 2, shelf.TotalItems);
         }
 
         // IT-CSC-02
