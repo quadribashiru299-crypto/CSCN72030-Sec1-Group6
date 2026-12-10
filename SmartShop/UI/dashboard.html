@@ -4,7 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SmartShop HMI Dashboard</title>
-<link rel="stylesheet" href="dashboard.css" />
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="dashboard.css?v=5" />
 </head>
 <body>
 
@@ -59,7 +60,7 @@
     </svg>
   </button>
   <span class="avatar">WM</span>
-  <button class="link-btn" type="button">Sign out</button>
+  <button class="link-btn" id="signOut" type="button">Sign out</button>
 </header>
 
 <main>
@@ -74,6 +75,14 @@
       </svg>
       <strong>Store 01</strong><i>·</i><span class="muted">Simulation</span>
     </div>
+  </div>
+
+  <div class="restock-banner" id="restockBanner" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M12 3l10 18H2Z" /><path d="M12 10v4" /><path d="M12 17h.01" />
+    </svg>
+    <strong>Restock needed</strong>
+    <span id="restockBannerText"></span>
   </div>
 
   <section class="kpis" aria-label="Status summary">
@@ -159,7 +168,11 @@
 
       <div class="sec-head">
         <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v8" /><circle cx="12" cy="16" r="4" /></svg>Actuators (5)</h2>
-        <span class="muted small">Administrator control enabled</span>
+        <div class="mode-switch" role="group" aria-label="Control mode">
+          <span class="mode-label">Control mode</span>
+          <button class="mode-btn is-on" type="button" data-mode="Manual">Manual</button>
+          <button class="mode-btn" type="button" data-mode="Automatic">Automatic</button>
+        </div>
       </div>
 
       <div class="grid actuators">
@@ -173,10 +186,16 @@
 
         <article class="tile actuator">
           <div class="tile-top"><span class="name">VentilationController</span><span class="id">ID 09</span></div>
-          <div class="act-state"><span class="pill ok">On</span><strong>62%</strong></div>
+          <div class="act-state"><span class="pill ok">Auto</span><strong>62%</strong></div>
+          <div class="seg seg-wrap" role="group" aria-label="HVAC mode">
+            <button class="seg-btn" type="button">Off</button>
+            <button class="seg-btn is-on" type="button">Auto</button>
+            <button class="seg-btn" type="button">Cool</button>
+            <button class="seg-btn" type="button">Boost</button>
+            <button class="seg-btn" type="button">Heat</button>
+          </div>
           <input class="slider" id="fan" type="range" min="0" max="100" value="62" aria-label="Fan speed" />
-          <div class="tile-foot"><span class="muted small">Since 14:31 · confirmed</span>
-            <button class="btn ghost" type="button" data-toggle="On|Off">Turn off</button></div>
+          <div class="tile-foot"><span class="muted small">Since 14:31 · confirmed</span></div>
         </article>
 
         <article class="tile actuator">
@@ -307,6 +326,6 @@
   </section>
 </div>
 
-<script src="dashboard.js"></script>
+<script src="dashboard.js?v=5"></script>
 </body>
 </html>

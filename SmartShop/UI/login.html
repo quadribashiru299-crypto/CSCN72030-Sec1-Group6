@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SmartShop · Sign in</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="login.css" />
+</head>
+<body class="login-body">
+
+<main class="login-card" aria-labelledby="loginTitle">
+  <div class="login-brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M4 8h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8Z" />
+        <path d="M8 8V6a4 4 0 0 1 8 0v2" />
+      </svg>
+    </span>
+    <strong>SmartShop</strong>
+  </div>
+
+  <h1 id="loginTitle">Sign in</h1>
+  <p class="muted">Choose a role to enter the corresponding screen. This is a local simulation — no request is sent to a server.</p>
+
+  <form id="loginForm" novalidate>
+    <div class="role-grid" role="radiogroup" aria-label="Role">
+      <button type="button" class="role-card" data-role="admin" aria-pressed="false">
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6Z" /><path d="m9 12 2 2 4-4" />
+          </svg>
+        </span>
+        <strong>Administrator</strong>
+        <span>Device telemetry, controls, alarms, event log and floor plan.</span>
+      </button>
+
+      <button type="button" class="role-card" data-role="customer" aria-pressed="false">
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M4 8h16l-1.4 9.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8Z" />
+            <path d="M8 8V6a4 4 0 0 1 8 0v2" />
+          </svg>
+        </span>
+        <strong>Customer</strong>
+        <span>Self-service checkout kiosk with simulated purchases.</span>
+      </button>
+    </div>
+
+    <div class="field">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" autocomplete="username" placeholder="admin or customer" />
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Demo password" />
+    </div>
+
+    <p class="login-error" id="loginError" role="alert" hidden></p>
+
+    <button class="login-submit" type="submit">Sign in</button>
+  </form>
+
+  <p class="login-hint">Demo credentials — Administrator: <code>admin / admin123</code> · Customer: <code>customer / shop123</code></p>
+</main>
+
+<script src="login.js"></script>
+</body>
+</html>

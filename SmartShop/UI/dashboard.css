@@ -163,6 +163,19 @@ main { padding: 22px 24px 26px; max-width: 1600px; margin: 0 auto; }
 }
 .store-chip i { font-style: normal; color: var(--muted); }
 
+/* ---------- restock banner ---------- */
+.restock-banner {
+  display: flex; align-items: center; gap: 10px;
+  margin: 14px 0 0; padding: 12px 14px; border-radius: 10px;
+  border: 1px solid var(--border); border-left: 3px solid var(--warn);
+  background: var(--warn-soft); font-size: 13px;
+}
+.restock-banner.crit { border-left-color: var(--crit); background: var(--crit-soft); }
+.restock-banner svg { width: 18px; height: 18px; flex: 0 0 auto; color: var(--warn); }
+.restock-banner.crit svg { color: var(--crit); }
+.restock-banner strong { font-size: 13px; }
+.restock-banner span { color: var(--muted); }
+
 /* ---------- KPI ---------- */
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 20px 0; }
 .kpi {
@@ -280,6 +293,28 @@ main { padding: 22px 24px 26px; max-width: 1600px; margin: 0 auto; }
   font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
 }
 .seg-btn.is-on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, .12); }
+.seg-wrap { flex-wrap: wrap; }
+.seg-wrap .seg-btn { flex: 1 1 30%; }
+
+/* ---------- manual / automatic mode ---------- */
+.mode-switch {
+  display: flex; align-items: center; gap: 8px;
+  padding: 3px; background: var(--panel-2);
+  border: 1px solid var(--border); border-radius: 8px;
+}
+.mode-label { font-size: 12px; color: var(--muted); padding-left: 6px; }
+.mode-btn {
+  flex: 1; height: 26px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted);
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.mode-btn.is-on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(15,23,42,.12); }
+
+.tile.is-locked { opacity: .72; }
+.tile.is-locked :is(button, .slider):disabled { cursor: not-allowed; }
+.tile.is-locked .seg-btn:disabled { color: var(--unavail); background: transparent; }
+.tile.is-locked .btn:disabled { color: var(--unavail); }
+.locked-note { color: var(--warn); font-weight: 600; }
 
 .alarm { border-color: color-mix(in srgb, var(--crit) 35%, var(--border)); }
 .alarm-banner {

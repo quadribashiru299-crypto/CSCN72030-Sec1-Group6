@@ -1,11 +1,41 @@
-// SmartShop HMI dashboard — presentation-only behaviour for the UI mock.
-// No device, database or network access: every action is simulated locally.
+// SmartShop HMI dashboard — live binding to the ASP.NET Core device hub.
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 const toast = $('#toast');
 let toastTimer;
+let devicesById = new Map();
+let restockAlerts = [];
+let baseWarnings = 0;
+let baseCritical = 0;
+let lastAlertKey = '';
+// 当前控制模式：Manual 手动 或 Automatic 自动，默认手动
+let controlMode = 'Manual';
+
+// 自动模式下锁定的设备编号：8 灯光，11 门锁，12 警报
+const LOCKED_IN_AUTOMATIC = [8, 11, 12];
+
+// 判断这个设备是否被锁住
+function isDeviceLocked(deviceId) {
+  // 手动模式：谁都不锁
+  if (controlMode !== 'Automatic') {
+    return false;
+  }
+  // 自动模式：逐个核对名单
+  for (let i = 0; i < LOCKED_IN_AUTOMATIC.length; i++) {
+    if (LOCKED_IN_AUTOMATIC[i] === deviceId) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[char]));
+}
 
 function showToast(message, isError = false) {
   toast.textContent = message;
@@ -15,9 +45,21 @@ function showToast(message, isError = false) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
 }
 
+const statusClass = (device) => {
+  if (!device.available) return 'unavail';
+  return ['ok', 'warn', 'crit'][device.status] ?? 'ok';
+};
+
+const formatValue = (value) => {
+  if (value === null || value === undefined) return '—';
+  const number = Number(value);
+  return Number.isInteger(number) ? String(number) : number.toFixed(1);
+};
+
+const tileFor = (deviceId) =>
+  $$('.tile').find((tile) => Number($('.id', tile).textContent.replace('ID', '').trim()) === deviceId);
+
 // --- device search -------------------------------------------------------
-// Matches on the device name or its ID chip; ⌘K / Ctrl+K focuses the box,
-// Esc clears it. Purely a client-side filter over the rendered tiles.
 const search = $('#deviceSearch');
 const tiles = $$('.tile');
 const emptyNote = $('#searchEmpty');
@@ -57,8 +99,6 @@ document.addEventListener('keydown', (event) => {
 applyFilter();
 
 // --- how-to guide --------------------------------------------------------
-// Opens from the "?" button, closes on Got it / backdrop / Esc. Loading the
-// page with #help opens it straight away, which is handy for a walkthrough.
 const guide = $('#guide');
 
 function openGuide() {
@@ -82,6 +122,11 @@ document.addEventListener('keydown', (event) => {
 
 if (location.hash === '#help') openGuide();
 
+// --- sign out ------------------------------------------------------------
+$('#signOut').addEventListener('click', () => {
+  window.location.href = 'login.html';
+});
+
 // --- light / dark ---------------------------------------------------------
 $('#themeToggle').addEventListener('click', () => {
   const root = document.documentElement;
@@ -98,70 +143,352 @@ $$('.tab').forEach((tab) => {
   });
 });
 
-// --- sliders -------------------------------------------------------------
-$$('.slider').forEach((slider) => {
-  const paint = () => {
-    const pct = Number(slider.value);
-    slider.style.background =
-      `linear-gradient(to right, var(--accent) ${pct}%, var(--border) ${pct}%)`;
-  };
-  paint();
-  slider.addEventListener('input', () => {
-    paint();
-    const tile = slider.closest('.tile');
-    const value = $('.act-state strong', tile);
-    if (value) value.textContent = `${slider.value}%`;
-  });
-});
+// --- live telemetry -------------------------------------------------------
+function paintSensor(tile, device) {
+  const cls = statusClass(device);
+  $('.tile-value strong', tile).textContent = formatValue(device.value);
+  $('.unit', tile).textContent = device.unit;
 
-// --- segmented controls (checkout lane, entrance lock) --------------------
-$$('.seg').forEach((group) => {
-  $$('.seg-btn', group).forEach((btn) => {
-    btn.addEventListener('click', () => {
-      $$('.seg-btn', group).forEach((b) => b.classList.toggle('is-on', b === btn));
-      const tile = group.closest('.tile');
-      const foot = $('.tile-foot .muted', tile);
-      if (foot) foot.textContent = `Since ${clock()} · confirmed`;
-      showToast(`${$('.name', tile).textContent} set to ${btn.textContent}. Saved audit entry #43.`);
-    });
-  });
-});
+  const pill = $('.tile-value .pill', tile);
+  pill.className = `pill ${cls}`;
+  pill.textContent = device.available ? device.statusLabel : 'Unavailable';
 
-// --- on/off buttons (lighting, ventilation) ------------------------------
-$$('[data-toggle]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const [on, off] = btn.dataset.toggle.split('|');
-    const tile = btn.closest('.tile');
-    const pill = $('.act-state .pill', tile);
-    const turningOff = pill.textContent.trim() === on;
+  tile.classList.remove('s-ok', 's-warn', 's-crit');
+  tile.classList.add(`s-${cls}`);
 
-    pill.textContent = turningOff ? off : on;
-    pill.className = `pill ${turningOff ? 'unavail' : 'ok'}`;
-    btn.textContent = turningOff ? `Turn on` : `Turn off`;
-    const foot = $('.tile-foot .muted', tile);
-    if (foot) foot.textContent = `Since ${clock()} · confirmed`;
-    showToast(`${$('.name', tile).textContent} turned ${turningOff ? 'off' : 'on'}. Saved audit entry #43.`);
-  });
-});
-
-// --- alarm (REQ-ALM-002, REQ-CTL-006) ------------------------------------
-$$('[data-alarm]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const state = btn.dataset.alarm;
-    const tile = btn.closest('.tile');
-    const pill = $('.alarm-banner .pill', tile);
-
-    pill.textContent = state;
-    pill.className = `pill ${state === 'Active' ? 'crit' : 'unavail'}`;
-    pill.classList.add(state === 'Active' ? 'crit' : 'unavail');
-
-    const foot = $('.tile-foot .muted', tile);
-    if (foot) foot.textContent = `Since ${clock()} · confirmed`;
-    showToast(`Alarm confirmed ${state}. Saved audit entry #42.`);
-  });
-});
-
-function clock() {
-  const now = new Date();
-  return now.toTimeString().slice(0, 5);
+  const foot = $('.tile-foot .muted', tile);
+  if (foot) foot.textContent = device.available
+    ? `Updated ${new Date(device.timestamp).toLocaleTimeString()}`
+    : 'Last reading unavailable';
 }
+
+function paintActuator(tile, device) {
+  const cls = statusClass(device);
+  const config = device.config ?? { state: device.state, value: device.value };
+  const state = config.state ?? device.state ?? 'Unknown';
+  const percent = config.value ?? device.value ?? 0;
+
+  if ($('.act-state', tile)) {
+    const pill = $('.act-state .pill', tile);
+    const strong = $('.act-state strong', tile);
+    pill.textContent = state;
+    pill.className = `pill ${device.kind === 'actuator' && state === 'Off' ? 'unavail' : cls}`;
+    strong.textContent = Number.isInteger(percent) ? `${percent}%` : `${formatValue(percent)}%`;
+  }
+
+  const slider = $('.slider', tile);
+  if (slider && document.activeElement !== slider) {
+    slider.value = percent;
+    slider.style.background =
+      `linear-gradient(to right, var(--accent) ${percent}%, var(--border) ${percent}%)`;
+  }
+
+  $$('.seg-btn', tile).forEach((btn) => {
+    btn.classList.toggle('is-on', btn.textContent.trim() === state);
+  });
+
+  const toggle = $('[data-toggle]', tile);
+  if (toggle) {
+    toggle.textContent = state === 'On' ? 'Turn off' : 'Turn on';
+  }
+
+  const alarmPill = $('.alarm-banner .pill', tile);
+  if (alarmPill) {
+    alarmPill.textContent = state;
+    alarmPill.className = `pill ${state === 'Active' ? 'crit' : 'unavail'}`;
+  }
+
+  const foot = $('.tile-foot .muted', tile);
+  if (foot) foot.textContent = `Since ${new Date(device.timestamp).toLocaleTimeString()} · confirmed`;
+}
+
+function applySnapshot(devices) {
+  devicesById = new Map(devices.map((device) => [device.id, device]));
+
+  devices.forEach((device) => {
+    const tile = tileFor(device.id);
+    if (!tile) return;
+
+    if (device.kind === 'sensor') paintSensor(tile, device);
+    else paintActuator(tile, device);
+  });
+
+  paintLocking(devices);
+
+  const sensorDevices = devices.filter((device) => device.kind === 'sensor');
+  const reporting = sensorDevices.filter((device) => device.available).length;
+  baseWarnings = devices.filter((device) => device.available && device.status === 1).length;
+  baseCritical = devices.filter((device) => device.available && device.status === 2).length;
+
+  const kpis = $$('.kpi');
+  if (kpis[0]) {
+    $('strong', kpis[0]).textContent = `${reporting}/${sensorDevices.length}`;
+    $('p', kpis[0]).textContent = reporting === sensorDevices.length
+      ? 'All sensors reporting'
+      : 'Some sensors are unavailable';
+  }
+  paintKpis();
+}
+
+function paintKpis() {
+  const kpis = $$('.kpi');
+  const warnings = baseWarnings + restockAlerts.filter((alert) => alert.level === 'Warning').length;
+  const critical = baseCritical + restockAlerts.filter((alert) => alert.level === 'Critical').length;
+  if (kpis[1]) $('strong', kpis[1]).textContent = String(warnings);
+  if (kpis[2]) $('strong', kpis[2]).textContent = String(critical);
+}
+
+// --- manual / automatic control mode --------------------------------------
+function paintLocking(devices) {
+  for (let i = 0; i < devices.length; i++) {
+    const device = devices[i];
+    const tile = tileFor(device.id);
+    if (!tile) continue;
+
+    const locked = isDeviceLocked(device.id) || !!device.manualLocked;
+    tile.classList.toggle('is-locked', locked);
+
+    const controls = tile.querySelectorAll('.slider, .seg-btn, [data-toggle], [data-alarm], .btn');
+    for (let j = 0; j < controls.length; j++) {
+      controls[j].disabled = locked;
+    }
+
+    let note = tile.querySelector('.locked-note');
+    const foot = tile.querySelector('.tile-foot');
+    if (locked) {
+      if (!note) {
+        note = document.createElement('span');
+        note.className = 'locked-note muted small';
+        if (foot) foot.appendChild(note);
+      }
+      note.textContent = 'Automatic · manual locked';
+    } else if (note) {
+      note.remove();
+    }
+  }
+}
+
+async function refreshControlMode() {
+  try {
+    const response = await fetch('/api/control-mode', { cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = await response.json();
+    controlMode = data.mode || 'Manual';
+  } catch (error) {
+    // 后端还没提供该端点时，用默认 Manual 兜底，页面照常能跑
+    controlMode = 'Manual';
+  }
+
+  const buttons = document.querySelectorAll('.mode-btn');
+  for (let k = 0; k < buttons.length; k++) {
+    buttons[k].classList.toggle('is-on', buttons[k].dataset.mode === controlMode);
+  }
+}
+
+const modeButtons = document.querySelectorAll('.mode-btn');
+for (let m = 0; m < modeButtons.length; m++) {
+  modeButtons[m].addEventListener('click', async function () {
+    const mode = this.dataset.mode;
+    if (mode === controlMode) return;
+
+    // 先在前端本地切换，保证没有后端接口时也能演示锁定/解锁
+    controlMode = mode;
+    const allButtons = document.querySelectorAll('.mode-btn');
+    for (let n = 0; n < allButtons.length; n++) {
+      allButtons[n].classList.toggle('is-on', allButtons[n].dataset.mode === controlMode);
+    }
+    showToast('Control mode: ' + controlMode + '.');
+
+    // 再尝试同步到后端；后端没接口就忽略，不影响本地状态
+    try {
+      await fetch('/api/control-mode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: mode })
+      });
+    } catch (err) {
+      // 后端不可用，保留本地模式
+    }
+
+    await refreshDevices();
+  });
+}
+
+async function refreshDevices() {
+  try {
+    const response = await fetch('/api/devices', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    applySnapshot(await response.json());
+  } catch (error) {
+    showToast(`Cannot reach device hub: ${error.message}`, true);
+  }
+}
+
+refreshControlMode();
+refreshDevices();
+setInterval(refreshDevices, 1000);
+
+// --- restock alarms -------------------------------------------------------
+function restockEventItem(alert) {
+  const li = document.createElement('li');
+  li.className = `event ${alert.level === 'Critical' ? 'crit' : 'warn'} restock-event`;
+  const time = new Date().toLocaleTimeString();
+  li.innerHTML = `
+    <span class="ico"></span>
+    <div>
+      <strong>Restock required: ${escapeHtml(alert.name)}</strong>
+      <em>${escapeHtml(alert.level)} · ID 04 · ${alert.stock} left · ${escapeHtml(alert.itemId)}</em>
+    </div>
+    <time>${time}</time>`;
+  return li;
+}
+
+function fillRestockPanel(panel) {
+  if (!panel) return;
+  panel.querySelectorAll('.restock-event').forEach((el) => el.remove());
+  const fragment = document.createDocumentFragment();
+  restockAlerts.forEach((alert) => fragment.append(restockEventItem(alert)));
+  panel.prepend(fragment);
+}
+
+function renderRestockEvents() {
+  fillRestockPanel($('.events[data-panel="all"]'));
+  fillRestockPanel($('.events[data-panel="alerts"]'));
+}
+
+function renderRestockBanner() {
+  const banner = $('#restockBanner');
+  if (restockAlerts.length === 0) {
+    banner.hidden = true;
+    return;
+  }
+
+  const criticalCount = restockAlerts.filter((alert) => alert.level === 'Critical').length;
+  const names = restockAlerts.map((alert) => alert.name).join(', ');
+  banner.hidden = false;
+  banner.classList.toggle('crit', criticalCount > 0);
+  $('#restockBannerText').textContent =
+    `${restockAlerts.length} item(s) low${criticalCount ? ` · ${criticalCount} out of stock` : ''}: ${names}`;
+}
+
+function paintRestockTile() {
+  const tile = tileFor(4);
+  if (!tile) return;
+
+  if (restockAlerts.length === 0) return;
+
+  const critical = restockAlerts.some((alert) => alert.level === 'Critical');
+  tile.classList.remove('s-ok', 's-warn', 's-crit');
+  tile.classList.add(critical ? 's-crit' : 's-warn');
+
+  const pill = $('.tile-value .pill', tile);
+  if (pill) {
+    pill.className = `pill ${critical ? 'crit' : 'warn'}`;
+    pill.textContent = critical ? 'Critical' : 'Warning';
+  }
+
+  const foot = $('.tile-foot .muted', tile);
+  if (foot) foot.textContent = `Restock: ${restockAlerts.length} item(s) · administrator follow-up`;
+}
+
+async function refreshAlerts() {
+  try {
+    const response = await fetch('/api/restock-alerts', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    restockAlerts = await response.json();
+    renderRestockEvents();
+    renderRestockBanner();
+    paintRestockTile();
+    paintKpis();
+
+    const key = restockAlerts.map((alert) => `${alert.itemId}:${alert.stock}`).join('|');
+    if (restockAlerts.length > 0 && key !== lastAlertKey) {
+      const critical = restockAlerts.filter((alert) => alert.level === 'Critical');
+      const message = critical.length > 0
+        ? `Out of stock: ${critical.map((alert) => alert.name).join(', ')}. Restock immediately.`
+        : `Restock needed: ${restockAlerts.map((alert) => alert.name).join(', ')}.`;
+      showToast(message, critical.length > 0);
+    }
+    lastAlertKey = key;
+  } catch (error) {
+    showToast(`Cannot load restock alerts: ${error.message}`, true);
+  }
+}
+
+refreshAlerts();
+setInterval(refreshAlerts, 1000);
+
+// --- actuator commands ----------------------------------------------------
+async function sendCommand(deviceId, requestedState) {
+  const device = devicesById.get(deviceId);
+  const tile = tileFor(deviceId);
+
+  let name;
+  if (device && device.className) {
+    name = device.className;
+  } else if (tile && tile.querySelector('.name')) {
+    name = tile.querySelector('.name').textContent;
+  } else {
+    name = 'Device ' + deviceId;
+  }
+
+  if (isDeviceLocked(deviceId) || (device && device.manualLocked)) {
+    showToast(name + ' is locked in Automatic mode. Switch to Manual to override.', true);
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/command', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId, requestedState, adminUserId: 'admin-01' })
+    });
+
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.errorMessage || 'Command was rejected.');
+
+    showToast(`${name} set to ${result.confirmedState}.`);
+    await refreshDevices();
+  } catch (error) {
+    showToast(error.message, true);
+  }
+}
+
+document.addEventListener('click', (event) => {
+  const toggle = event.target.closest('[data-toggle]');
+  if (toggle) {
+    const tile = toggle.closest('.tile');
+    const deviceId = Number($('.id', tile).textContent.replace('ID', '').trim());
+    const current = devicesById.get(deviceId);
+    const requestedState = current?.className === 'VentilationController'
+      ? (current?.config?.state === 'Off' ? 'Auto' : 'Off')
+      : (current?.config?.state === 'On' ? 'Off' : 'On');
+    sendCommand(deviceId, requestedState);
+    return;
+  }
+
+  const seg = event.target.closest('.seg-btn');
+  if (seg) {
+    const tile = seg.closest('.tile');
+    const deviceId = Number($('.id', tile).textContent.replace('ID', '').trim());
+    sendCommand(deviceId, seg.textContent.trim());
+    return;
+  }
+
+  const alarm = event.target.closest('[data-alarm]');
+  if (alarm) {
+    const tile = alarm.closest('.tile');
+    const deviceId = Number($('.id', tile).textContent.replace('ID', '').trim());
+    sendCommand(deviceId, alarm.dataset.alarm);
+  }
+});
+
+document.addEventListener('change', (event) => {
+  const slider = event.target.closest('.slider');
+  if (!slider) return;
+
+  const tile = slider.closest('.tile');
+  const deviceId = Number($('.id', tile).textContent.replace('ID', '').trim());
+  sendCommand(deviceId, slider.value);
+});
