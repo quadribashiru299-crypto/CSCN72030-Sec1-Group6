@@ -1,5 +1,6 @@
 using Microsoft.Extensions.FileProviders;
 using SmartShop.Devices;
+using SmartShop.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
@@ -15,23 +16,23 @@ defaultFiles.DefaultFileNames.Add("floorplan.html");
 app.UseDefaultFiles(defaultFiles);
 app.UseStaticFiles(new StaticFileOptions { FileProvider = uiFiles });
 
-var occupancy = new OccupancySensor(
-    Path.Combine(smartShopDir, "Data", "occupancy_sensor.txt"));
-var entranceLock = new EntranceLockController(
-    Path.Combine(smartShopDir, "Data", "entrance_lock.txt"));
+var dataDir = Path.Combine(smartShopDir, "Data");
+var occupancy = new OccupancySensor(Path.Combine(dataDir, "occupancy_sensor.txt"));
+var smoke = new SmokeDetector(Path.Combine(dataDir, "smoke_detector.txt"));
+var temperature = new StoreTemperatureSensor(Path.Combine(dataDir, "store_temperature_sensor.txt"));
 
-occupancy.ReadData();
-entranceLock.ReadData();
+var entranceLock = new EntranceLockController();
+var alarm = new AlarmController();
+var ventilation = new VentilationController(VentilationController.DefaultDeviceId, "Ventilation", "Auto", 0);
 
-var latestOccupancy = occupancy.GetTelemetry();
-var latestEntranceLock = entranceLock.GetTelemetry();
+var latest = SampleDevices();
 var gate = new object();
 
 app.MapGet("/api/occupancy", () =>
 {
     lock (gate)
     {
-        return Results.Ok(latestOccupancy);
+        return Results.Ok(latest.Occupancy);
     }
 });
 
@@ -39,7 +40,7 @@ app.MapGet("/api/entrance-lock", () =>
 {
     lock (gate)
     {
-        return Results.Ok(latestEntranceLock);
+        return Results.Ok(latest.EntranceLock);
     }
 });
 
@@ -56,20 +57,28 @@ finally
     await sampling;
 }
 
+(TelemetryPayload Occupancy, TelemetryPayload EntranceLock) SampleDevices()
+{
+    // Temperature reads its next sample inside GetTelemetry.
+    occupancy.ReadData();
+    var occupancyReading = occupancy.GetTelemetry();
+    entranceLock.ApplyOccupancy(occupancyReading);
+    smoke.ReadData();
+    alarm.ApplySmoke(smoke.GetTelemetry());
+    ventilation.ApplyTemperature(temperature.GetTelemetry(), temperature.Thresholds);
+
+    return (occupancyReading, entranceLock.GetTelemetry());
+}
+
 async Task SampleDevicesAsync()
 {
     while (await timer.WaitForNextTickAsync())
     {
-        occupancy.ReadData();
-        entranceLock.ReadData();
-
-        var occupancyReading = occupancy.GetTelemetry();
-        var lockReading = entranceLock.GetTelemetry();
+        var readings = SampleDevices();
 
         lock (gate)
         {
-            latestOccupancy = occupancyReading;
-            latestEntranceLock = lockReading;
+            latest = readings;
         }
     }
 }

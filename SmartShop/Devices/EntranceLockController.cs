@@ -8,8 +8,7 @@ namespace SmartShop.Devices
 {
     /// <summary>
     /// Simulated entrance-lock actuator.
-    /// Baseline feedback comes from its looped ASCII file until an administrator
-    /// command establishes a manual override.
+    /// Can follow occupancy readings or replay a file for standalone simulations.
     /// </summary>
     public sealed class EntranceLockController : Controller
     {
@@ -19,7 +18,7 @@ namespace SmartShop.Devices
         public const string StateUnlocked = "Unlocked";
         public const string TelemetryUnit = "bool";
 
-        private readonly string _dataFilePath;
+        private readonly string? _dataFilePath;
         private int _nextRecordIndex;
 
         public bool IsLocked => CurrentConfig.State == StateLocked;
@@ -27,9 +26,9 @@ namespace SmartShop.Devices
         public string? LastPreviousState { get; private set; }
         public string? LastReadError { get; private set; }
 
-        public EntranceLockController(string dataFilePath, int deviceId = DefaultDeviceId)
+        public EntranceLockController(string? dataFilePath = null, int deviceId = DefaultDeviceId)
         {
-            _dataFilePath = dataFilePath ?? throw new ArgumentNullException(nameof(dataFilePath));
+            _dataFilePath = dataFilePath;
 
             DeviceId = deviceId;
             DeviceName = "Entrance Lock";
@@ -39,13 +38,19 @@ namespace SmartShop.Devices
                 Value = null
             };
 
-            IsDataAvailable = false;
-            Status = DeviceStatus.Warning;
+            if (dataFilePath is null)
+            {
+                ConfirmState(StateUnlocked);
+            }
+            else
+            {
+                Status = DeviceStatus.Warning;
+            }
         }
 
         public override void ReadData()
         {
-            if (IsManualOverride)
+            if (IsManualOverride || _dataFilePath is null)
             {
                 return;
             }
@@ -54,7 +59,7 @@ namespace SmartShop.Devices
 
             try
             {
-                records = LoadRecords();
+                records = LoadRecords(_dataFilePath);
             }
             catch (Exception ex) when (ex is IOException
                                        || ex is UnauthorizedAccessException
@@ -83,16 +88,17 @@ namespace SmartShop.Devices
                 return;
             }
 
-            CurrentConfig = new DeviceConfig
-            {
-                State = state,
-                Value = null
-            };
+            ConfirmState(state);
+        }
 
-            IsDataAvailable = true;
-            Status = DeviceStatus.Normal;
-            LastReadError = null;
-            LastUpdated = DateTime.UtcNow;
+        public void ApplyOccupancy(TelemetryPayload reading)
+        {
+            if (IsManualOverride || !reading.IsDataAvailable)
+            {
+                return;
+            }
+
+            ConfirmState(reading.Status == DeviceStatus.Critical ? StateLocked : StateUnlocked);
         }
 
         public override CommandResult SetConfig(CommandRequest cmd)
@@ -132,25 +138,23 @@ namespace SmartShop.Devices
                     $"Unsupported state '{cmd.RequestedState}'. Use '{StateLocked}' or '{StateUnlocked}'.");
             }
 
-            CurrentConfig = new DeviceConfig
-            {
-                State = requestedState,
-                Value = null
-            };
-
+            ConfirmState(requestedState);
             IsManualOverride = true;
+            return new CommandResult(true, requestedState);
+        }
+
+        private void ConfirmState(string state)
+        {
+            CurrentConfig = new DeviceConfig { State = state };
             IsDataAvailable = true;
             Status = DeviceStatus.Normal;
             LastReadError = null;
             LastUpdated = DateTime.UtcNow;
-
-            return new CommandResult(true, requestedState);
         }
 
-        public void ResumeSimulation()
-        {
-            IsManualOverride = false;
-        }
+        public void SetAutomaticMode(bool enabled) => IsManualOverride = !enabled;
+
+        public void ResumeSimulation() => SetAutomaticMode(true);
 
         public override TelemetryPayload GetTelemetry()
         {
@@ -179,11 +183,11 @@ namespace SmartShop.Devices
             return null;
         }
 
-        private List<string> LoadRecords()
+        private static List<string> LoadRecords(string dataFilePath)
         {
             var records = new List<string>();
 
-            foreach (string rawLine in File.ReadAllLines(_dataFilePath))
+            foreach (string rawLine in File.ReadAllLines(dataFilePath))
             {
                 string line = rawLine.Trim();
 
