@@ -10,7 +10,26 @@ let restockAlerts = [];
 let baseWarnings = 0;
 let baseCritical = 0;
 let lastAlertKey = '';
+// 当前控制模式：Manual 手动 或 Automatic 自动，默认手动
 let controlMode = 'Manual';
+
+// 自动模式下锁定的设备编号：8 灯光，11 门锁，12 警报
+const LOCKED_IN_AUTOMATIC = [8, 11, 12];
+
+// 判断这个设备是否被锁住
+function isDeviceLocked(deviceId) {
+  // 手动模式：谁都不锁
+  if (controlMode !== 'Automatic') {
+    return false;
+  }
+  // 自动模式：逐个核对名单
+  for (let i = 0; i < LOCKED_IN_AUTOMATIC.length; i++) {
+    if (LOCKED_IN_AUTOMATIC[i] === deviceId) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (char) => ({
@@ -221,65 +240,79 @@ function paintKpis() {
 
 // --- manual / automatic control mode --------------------------------------
 function paintLocking(devices) {
-  devices.forEach((device) => {
+  for (let i = 0; i < devices.length; i++) {
+    const device = devices[i];
     const tile = tileFor(device.id);
-    if (!tile) return;
+    if (!tile) continue;
 
-    const locked = !!device.manualLocked;
+    const locked = isDeviceLocked(device.id) || !!device.manualLocked;
     tile.classList.toggle('is-locked', locked);
 
-    $$('.slider, .seg-btn, [data-toggle], [data-alarm], .btn', tile).forEach((el) => {
-      el.disabled = locked;
-    });
+    const controls = tile.querySelectorAll('.slider, .seg-btn, [data-toggle], [data-alarm], .btn');
+    for (let j = 0; j < controls.length; j++) {
+      controls[j].disabled = locked;
+    }
 
-    let note = $('.locked-note', tile);
+    let note = tile.querySelector('.locked-note');
+    const foot = tile.querySelector('.tile-foot');
     if (locked) {
       if (!note) {
         note = document.createElement('span');
         note.className = 'locked-note muted small';
-        $('.tile-foot', tile)?.append(note);
+        if (foot) foot.appendChild(note);
       }
       note.textContent = 'Automatic · manual locked';
     } else if (note) {
       note.remove();
     }
-  });
+  }
 }
 
 async function refreshControlMode() {
   try {
     const response = await fetch('/api/control-mode', { cache: 'no-store' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
-    controlMode = data.mode;
-    $$('.mode-btn').forEach((btn) => btn.classList.toggle('is-on', btn.dataset.mode === controlMode));
+    controlMode = data.mode || 'Manual';
   } catch (error) {
-    showToast(`Cannot reach control mode: ${error.message}`, true);
+    // 后端还没提供该端点时，用默认 Manual 兜底，页面照常能跑
+    controlMode = 'Manual';
+  }
+
+  const buttons = document.querySelectorAll('.mode-btn');
+  for (let k = 0; k < buttons.length; k++) {
+    buttons[k].classList.toggle('is-on', buttons[k].dataset.mode === controlMode);
   }
 }
 
-$$('.mode-btn').forEach((btn) => {
-  btn.addEventListener('click', async () => {
-    const mode = btn.dataset.mode;
+const modeButtons = document.querySelectorAll('.mode-btn');
+for (let m = 0; m < modeButtons.length; m++) {
+  modeButtons[m].addEventListener('click', async function () {
+    const mode = this.dataset.mode;
     if (mode === controlMode) return;
 
+    // 先在前端本地切换，保证没有后端接口时也能演示锁定/解锁
+    controlMode = mode;
+    const allButtons = document.querySelectorAll('.mode-btn');
+    for (let n = 0; n < allButtons.length; n++) {
+      allButtons[n].classList.toggle('is-on', allButtons[n].dataset.mode === controlMode);
+    }
+    showToast('Control mode: ' + controlMode + '.');
+
+    // 再尝试同步到后端；后端没接口就忽略，不影响本地状态
     try {
-      const response = await fetch('/api/control-mode', {
+      await fetch('/api/control-mode', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode })
+        body: JSON.stringify({ mode: mode })
       });
-      if (!response.ok) throw new Error('Could not set control mode.');
-      const data = await response.json();
-      controlMode = data.mode;
-      $$('.mode-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.mode === controlMode));
-      showToast(`Control mode: ${controlMode}.`);
-      await refreshDevices();
-    } catch (error) {
-      showToast(error.message, true);
+    } catch (err) {
+      // 后端不可用，保留本地模式
     }
+
+    await refreshDevices();
   });
-});
+}
 
 async function refreshDevices() {
   try {
@@ -390,10 +423,18 @@ setInterval(refreshAlerts, 1000);
 async function sendCommand(deviceId, requestedState) {
   const device = devicesById.get(deviceId);
   const tile = tileFor(deviceId);
-  const name = device?.className ?? tile?.querySelector('.name')?.textContent ?? `Device ${deviceId}`;
 
-  if (device?.manualLocked) {
-    showToast(`${name} is locked in Automatic mode. Switch to Manual to override.`, true);
+  let name;
+  if (device && device.className) {
+    name = device.className;
+  } else if (tile && tile.querySelector('.name')) {
+    name = tile.querySelector('.name').textContent;
+  } else {
+    name = 'Device ' + deviceId;
+  }
+
+  if (isDeviceLocked(deviceId) || (device && device.manualLocked)) {
+    showToast(name + ' is locked in Automatic mode. Switch to Manual to override.', true);
     return;
   }
 
