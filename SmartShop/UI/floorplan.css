@@ -65,3 +65,7 @@
 @media (max-width: 1100px) {
   .plan-layout { grid-template-columns: 1fr; }
 }
+
+/* detail panel: disabled segment buttons (current state, or waiting for confirmation) */
+.detail .seg-btn:disabled { cursor: default; }
+.detail .seg-btn:disabled:not(.is-on) { opacity: .5; }
