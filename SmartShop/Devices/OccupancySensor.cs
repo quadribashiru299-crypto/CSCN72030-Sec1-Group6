@@ -98,6 +98,7 @@ namespace SmartShop.Devices
 
         public override TelemetryPayload GetTelemetry()
         {
+            this.ReadData();
             return new TelemetryPayload(DeviceId, Value, Unit, Status, IsDataAvailable)
             {
                 Timestamp = LastUpdated == default ? DateTime.UtcNow : LastUpdated

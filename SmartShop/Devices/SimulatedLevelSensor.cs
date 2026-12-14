@@ -49,6 +49,9 @@ public abstract class SimulatedLevelSensor : Sensor
         return IsDataAvailable;
     }
 
-    public override TelemetryPayload GetTelemetry() =>
-        new(DeviceId, Value, Unit, Status, IsDataAvailable) { Timestamp = LastUpdated };
+    public override TelemetryPayload GetTelemetry()
+    {
+        ReadData();
+        return new(DeviceId, Value, Unit, Status, IsDataAvailable) { Timestamp = LastUpdated };
+    }
 }

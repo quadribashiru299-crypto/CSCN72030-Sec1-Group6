@@ -111,7 +111,7 @@ namespace SmartShop.Core
         {
             if (SimulationFilePath is not null)
             {
-                ReadData();
+                this.ReadData();
             }
 
             return new TelemetryPayload(DeviceId, Value, Unit, Status, IsDataAvailable)

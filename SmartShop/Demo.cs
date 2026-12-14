@@ -4,6 +4,7 @@ using System.Text;
 using SmartShop.Core;
 using SmartShop.Devices;
 using SmartShop.Models;
+using SmartShop.Storage;
 
 // PowerShell comand: dotnet publish -c Release -o ./ReleaseCandidate
 
@@ -56,6 +57,8 @@ namespace SmartShop
 
             Console.WriteLine($"Adding {messageReceiver.name} to the subscriber list of the message bus...");
             messageBus.Subscribe(messageReceiver.ReceiveTelemetry, messageReceiver.name);
+            LoggingService logging = new(new Logger("Data/smartshop.db"), messageBus);
+            messageBus.Subscribe(logging.LogTelemetry, "Logger");
             Console.WriteLine($"{messageReceiver.name} is now subscribing to the message bus.\n");
 
             Console.WriteLine("Inicialing simulated devices...");
@@ -83,23 +86,57 @@ namespace SmartShop
 
             Console.WriteLine("Simulating sending a CommandRequest to AlarmController...\n");
             CommandRequest cmd = new(alarmController.DeviceId, "Inactive", "this_is_admin_fr");
-            CommandResult res = alarmController.SetConfig(cmd);
+            CommandResult res = logging.Execute(alarmController, cmd);
             Console.WriteLine("CommandRequest sent.\n");
             printCommandRequest(cmd);
             Console.WriteLine("CommandResult received.\n");
             printCommandResult(res);
             //Console.Write("\n");
-            messageBus.Publish(alarmController.GetTelemetry());
 
             Console.WriteLine("Simulating sending a CommandRequest to AlarmController...\n");
             cmd = new(alarmController.DeviceId, "Active", "this_is_admin_fr");
-            res = alarmController.SetConfig(cmd);
+            res = logging.Execute(alarmController, cmd);
             Console.WriteLine("CommandRequest sent.\n");
             printCommandRequest(cmd);
             Console.WriteLine("CommandResult received.\n");
             printCommandResult(res);
             //Console.Write("\n");
-            messageBus.Publish(alarmController.GetTelemetry());
+
+            Console.WriteLine("Reading all devices every 4 seconds. Press any key to stop.\n");
+            Device[] simulated =
+            {
+                new StoreTemperatureSensor("Data/store_temperature_sensor.txt"),
+                new RefrigeratorTemperature("Data/refrigerator_temperature.txt"),
+                new ShelfStockSensor("Data/shelf_stock_sensor.txt"),
+                new CheckoutSensor("Data/checkout_sensor.txt"),
+                new OccupancySensor("Data/occupancy_sensor.txt"),
+                new ShockSensor("Data/shock_sensor.txt"),
+                smokeDetector,
+                new CheckoutStationController("Data/checkout_station.txt"),
+                new EntranceLockController("Data/entrance_lock.txt"),
+                alarmController,
+
+                // these two have no data file, so their values stay the same
+                new LightingController(8, "Lighting", true, 80),
+                new VentilationController(9, "Ventilation", "Auto", 50)
+            };
+
+            while (!Console.KeyAvailable)
+            {
+                foreach (Device device in simulated)
+                {
+                    // these three already read inside GetTelemetry()
+                    // if (device is not (StoreTemperatureSensor or RefrigeratorTemperature or ShelfStockSensor))
+                    // {
+                    //     device.ReadData();
+                    // }
+                    Console.WriteLine(device.GetType().Name);
+                    messageBus.Publish(device.GetTelemetry());
+                }
+                Thread.Sleep(4000);
+            }
+            Console.ReadKey(true);
+
 
             Console.WriteLine("\n==================================================");
             Console.WriteLine("       SmartShop Demo finished successfully       ");
