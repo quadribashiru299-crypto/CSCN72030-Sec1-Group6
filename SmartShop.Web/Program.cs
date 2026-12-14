@@ -19,11 +19,27 @@ var dataDirectory = Path.Combine(smartShopDir, "Data");
 var hub = new DeviceHub(dataDirectory);
 var gate = new object();
 
+app.MapGet("/api/control-mode", () =>
+{
+    lock (gate) { return Results.Ok(new { mode = hub.Mode }); }
+});
+
+app.MapPost("/api/control-mode", (ModeRequest request) =>
+{
+    lock (gate)
+    {
+        if (request.Mode is not ("Manual" or "Automatic"))
+            return Results.BadRequest(new { message = "Choose Manual or Automatic." });
+
+        hub.SetMode(request.Mode);
+        return Results.Ok(new { mode = hub.Mode });
+    }
+});
+
 app.MapGet("/api/devices", () =>
 {
     lock (gate)
     {
-        hub.Refresh();
         return Results.Ok(hub.Snapshot());
     }
 });
@@ -32,7 +48,6 @@ app.MapGet("/api/devices/{id:int}", (int id) =>
 {
     lock (gate)
     {
-        hub.Refresh();
         var device = hub.FindSnapshot(id);
         return device is null
             ? Results.NotFound(new { message = $"Device {id} was not found." })
@@ -86,7 +101,6 @@ app.MapGet("/api/occupancy", () =>
 {
     lock (gate)
     {
-        hub.Refresh();
         return Results.Ok(hub.FindSnapshot(5));
     }
 });
@@ -95,13 +109,44 @@ app.MapGet("/api/entrance-lock", () =>
 {
     lock (gate)
     {
-        hub.Refresh();
         return Results.Ok(hub.FindSnapshot(11));
     }
 });
 
-app.Run();
+// Only the timer advances the simulation, regardless of browser count.
+hub.Refresh();
+using var clock = new PeriodicTimer(TimeSpan.FromSeconds(1));
+var sampling = SampleAsync();
+try
+{
+    await app.RunAsync();
+}
+finally
+{
+    clock.Dispose();
+    await sampling;
+}
+
+async Task SampleAsync()
+{
+    try
+    {
+        while (await clock.WaitForNextTickAsync())
+        {
+            lock (gate) { hub.Refresh(); }
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Device sampling stopped");
+        app.Lifetime.StopApplication();
+        throw;
+    }
+}
+
+internal record ModeRequest(string? Mode);
 
 internal record CommandRequestDto(int DeviceId, string? RequestedState, string? AdminUserId);
 
 internal record PurchaseRequestDto(string? ItemId, int StationId);
+

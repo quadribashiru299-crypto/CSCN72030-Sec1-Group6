@@ -31,8 +31,8 @@ public sealed class DeviceHub
             new LightingController(8, "LightingController", isOn: true, brightnessPercent: 80),
             new VentilationController(9, "VentilationController", "Auto", fanSpeedPercent: 62),
             new CheckoutStationController(Data("checkout_station.txt"), deviceId: 10),
-            new EntranceLockController(Data("entrance_lock.txt")),
-            new AlarmController(Data("alarm_controller.txt"))
+            new EntranceLockController(),
+            new AlarmController()
         };
     }
 
@@ -41,12 +41,41 @@ public sealed class DeviceHub
     public Device? Find(int deviceId) =>
         _devices.FirstOrDefault(device => device.DeviceId == deviceId);
 
+    public string Mode { get; private set; } = "Manual";
+
+    private T Get<T>() where T : Device => _devices.OfType<T>().Single();
+
+    public void SetMode(string mode)
+    {
+        if (Mode == mode) return;
+        bool automatic = mode == "Automatic";
+        Get<EntranceLockController>().SetAutomaticMode(automatic);
+        Get<AlarmController>().SetAutomaticMode(automatic);
+        if (automatic)
+        {
+            var fan = Get<VentilationController>();
+            fan.SetConfig(new CommandRequest(fan.DeviceId, "Auto", "admin-01"));
+        }
+        Mode = mode;
+    }
+
     public void Refresh()
     {
         foreach (Device device in _devices)
         {
+            // Temperature advances inside GetTelemetry. Lock and alarm follow sensors.
+            if (device is StoreTemperatureSensor or EntranceLockController or AlarmController)
+                continue;
             device.ReadData();
         }
+
+        var temperature = Get<StoreTemperatureSensor>();
+        var reading = temperature.GetTelemetry();
+        if (Mode != "Automatic") return;
+
+        Get<EntranceLockController>().ApplyOccupancy(Get<OccupancySensor>().GetTelemetry());
+        Get<AlarmController>().ApplySmoke(Get<SmokeDetector>().GetTelemetry());
+        Get<VentilationController>().ApplyTemperature(reading, temperature.Thresholds);
     }
 
     public IReadOnlyList<object> Snapshot() =>
@@ -63,6 +92,10 @@ public sealed class DeviceHub
         {
             return new CommandResult(false, string.Empty, "Selected device is not a controllable actuator.");
         }
+
+        // Match the dashboard's locked devices. HVAC retains its own override.
+        if (Mode == "Automatic" && deviceId is (8 or 11 or 12))
+            return new CommandResult(false, controller.CurrentConfig.State, "Switch to Manual first.");
 
         return controller.SetConfig(new CommandRequest(deviceId, requestedState, adminUserId));
     }
@@ -122,3 +155,4 @@ public sealed class DeviceHub
         };
     }
 }
+
