@@ -74,7 +74,7 @@ app.MapPost("/api/restock", (RestockRequest request) =>
 {
     lock (gate)
     {
-        if (!shelf.TryRestock(request.ItemId, request.Quantity, out var error))
+        if (!hub.Restock(request.ItemId, request.Quantity, out var error))
             return Results.BadRequest(new { message = error });
 
         return Results.Ok(new { stock = shelf.GetInventory()[request.ItemId!] });
@@ -128,7 +128,7 @@ app.MapGet("/api/entrance-lock", () =>
 
 // Only the timer advances the simulation, regardless of browser count.
 hub.Refresh();
-using var clock = new PeriodicTimer(TimeSpan.FromSeconds(10));
+using var clock = new PeriodicTimer(TimeSpan.FromSeconds(3));
 var sampling = SampleAsync();
 try
 {
@@ -162,6 +162,5 @@ internal record ModeRequest(string? Mode);
 internal record CommandRequestDto(int DeviceId, string? RequestedState, string? AdminUserId);
 
 internal record PurchaseRequestDto(string? ItemId, int StationId);
-
 
 internal record RestockRequest(string? ItemId, int Quantity);
