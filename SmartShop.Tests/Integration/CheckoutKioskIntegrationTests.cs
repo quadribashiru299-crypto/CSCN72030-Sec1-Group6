@@ -55,7 +55,7 @@ namespace SmartShop.Tests.Integration
 
             for (int i = 0; i < records; i++)
             {
-                sensor.ReadData();
+                sensor.GetTelemetry();
                 Assert.True(sensor.IsDataAvailable, $"Record {i + 1}: {sensor.LastReadError}");
                 statuses.Add(sensor.Status);
             }
@@ -72,13 +72,13 @@ namespace SmartShop.Tests.Integration
             string path = ShippedDataFile("checkout_sensor.txt");
             var sensor = new CheckoutSensor(path);
 
-            sensor.ReadData();
+            sensor.GetTelemetry();
             double? first = sensor.Value;
             for (int i = 1; i < RecordCount(path); i++)
             {
-                sensor.ReadData();
+                sensor.GetTelemetry();
             }
-            sensor.ReadData(); // wraps
+            sensor.GetTelemetry(); // wraps
 
             Assert.Equal(first, sensor.Value);
             Assert.True(sensor.IsDataAvailable);
@@ -117,7 +117,7 @@ namespace SmartShop.Tests.Integration
             MessageBus bus = new();
 
 
-            sensor.ReadData(); // 5 customers: Normal
+            sensor.GetTelemetry(); // 5 customers: Normal
 
             CommandResult result = kiosk.SimulatePurchase("MILK-1L", 1, bus);
 
@@ -139,7 +139,7 @@ namespace SmartShop.Tests.Integration
             var published = new List<TelemetryPayload>();
             bus.Subscribe(payload => published.Add(payload), "test listener");
             var kiosk = new KioskPurchaseSimulator(sensor, shelf);
-            sensor.ReadData();
+            sensor.GetTelemetry();
 
             CommandResult result = kiosk.SimulatePurchase("MILK-1L", 2, bus);
 
@@ -181,11 +181,11 @@ namespace SmartShop.Tests.Integration
             var kiosk = new KioskPurchaseSimulator(sensor, shelf);
             MessageBus bus = new MessageBus();
 
-            sensor.ReadData();                 // 3
+            sensor.GetTelemetry();                 // 3
             kiosk.SimulatePurchase("EGGS", 1, bus); // 4
             Assert.Equal(4, sensor.Value);
 
-            sensor.ReadData();                 // next looped record replaces it
+            sensor.GetTelemetry();                 // next looped record replaces it
             Assert.Equal(1, sensor.Value);
             Assert.Equal(1, sensor.TotalTransactions); // purchase count is kept
         }
@@ -198,7 +198,7 @@ namespace SmartShop.Tests.Integration
             var shelf = CreateShelf("MILK-1L|1");
             var kiosk = new KioskPurchaseSimulator(sensor, shelf);
             MessageBus bus = new();
-            sensor.ReadData(); // unavailable, no crash
+            sensor.GetTelemetry(); // unavailable, no crash
 
             CommandResult result = kiosk.SimulatePurchase("MILK-1L", 1, bus);
 
@@ -221,7 +221,7 @@ namespace SmartShop.Tests.Integration
 
             for (int i = 0; i < 20; i++)
             {
-                shelf.ReadData();
+                shelf.GetTelemetry();
             }
             Assert.Equal(startingTotal, shelf.TotalItems);
 

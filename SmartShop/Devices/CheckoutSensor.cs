@@ -135,7 +135,10 @@ namespace SmartShop.Devices
             LastReadError = null;
             LastUpdated = timestampUtc ?? DateTime.UtcNow;
             ClassifyStatus();
-            return GetTelemetry();
+            return new TelemetryPayload(DeviceId, Value, Unit, Status, IsDataAvailable)
+            {
+                Timestamp = LastUpdated
+            };
         }
 
         /// <summary>Publishes the shared telemetry structure (REQ-INT-TEL-001).</summary>

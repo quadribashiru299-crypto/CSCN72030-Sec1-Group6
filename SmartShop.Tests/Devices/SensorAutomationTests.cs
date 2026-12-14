@@ -12,22 +12,20 @@ public class SensorAutomationTests
         var sensor = new OccupancySensor(data.Path);
         var entranceLock = new EntranceLockController();
 
-        sensor.ReadData();
         entranceLock.ApplyOccupancy(sensor.GetTelemetry());
         Assert.True(entranceLock.IsLocked);
 
-        sensor.ReadData();
         entranceLock.ApplyOccupancy(sensor.GetTelemetry());
         Assert.True(entranceLock.IsLocked);
 
         entranceLock.SetAutomaticMode(false);
-        sensor.ReadData();
-        entranceLock.ApplyOccupancy(sensor.GetTelemetry());
+        var normalReading = sensor.GetTelemetry();
+        entranceLock.ApplyOccupancy(normalReading);
         entranceLock.ReadData();
         Assert.True(entranceLock.IsLocked);
 
         entranceLock.SetAutomaticMode(true);
-        entranceLock.ApplyOccupancy(sensor.GetTelemetry());
+        entranceLock.ApplyOccupancy(normalReading);
         Assert.False(entranceLock.IsLocked);
     }
 
@@ -38,20 +36,16 @@ public class SensorAutomationTests
         var sensor = new SmokeDetector(data.Path);
         var alarm = new AlarmController();
 
-        sensor.ReadData();
         alarm.ApplySmoke(sensor.GetTelemetry());
         Assert.Equal(AlarmController.StateActive, alarm.GetConfig().State);
 
-        sensor.ReadData();
         alarm.ApplySmoke(sensor.GetTelemetry());
         Assert.Equal(AlarmController.StateActive, alarm.GetConfig().State);
 
-        sensor.ReadData();
         alarm.ApplySmoke(sensor.GetTelemetry());
         Assert.Equal(AlarmController.StateInactive, alarm.GetConfig().State);
 
         Assert.True(alarm.SetConfig(new CommandRequest(alarm.DeviceId, "Inactive", "admin")).IsSuccess);
-        sensor.ReadData();
         var criticalReading = sensor.GetTelemetry();
         alarm.ApplySmoke(criticalReading);
         alarm.ReadData();
