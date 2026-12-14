@@ -107,7 +107,7 @@ namespace SmartShop
             {
                 new StoreTemperatureSensor("Data/store_temperature_sensor.txt"),
                 new RefrigeratorTemperature("Data/refrigerator_temperature.txt"),
-                new ShelfStockSensor("Data/shelf_stock_sensor.txt"),
+                new ShelfStockSensor("Data/shelf_items.txt"),
                 new CheckoutSensor("Data/checkout_sensor.txt"),
                 new OccupancySensor("Data/occupancy_sensor.txt"),
                 new ShockSensor("Data/shock_sensor.txt"),
