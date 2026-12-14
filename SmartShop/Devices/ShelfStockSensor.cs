@@ -98,6 +98,7 @@ namespace SmartShop.Devices
                 .ToList();
         }
 
+        // Starting inventory, one itemId|quantity per line (Data/shelf_items.txt) - only for the inicial state
         public ShelfStockSensor(
             string dataFilePath,
             string? itemsFilePath = null,
@@ -122,9 +123,13 @@ namespace SmartShop.Devices
             IsDataAvailable = false;
             Status = DeviceStatus.Warning;
 
-            if (itemsFilePath is not null)
+            // A single path may be either the per-item starting inventory (T24 kiosk demo)
+            // or the looped simulation stream; the per-item format is detected by parsing it.
+            string? inventoryPath = itemsFilePath ?? dataFilePath;
+
+            if (inventoryPath is not null)
             {
-                LoadItems(itemsFilePath);
+                LoadItems(inventoryPath);
 
                 if (_items.Count > 0)
                 {

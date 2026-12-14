@@ -22,11 +22,10 @@ namespace SmartShop.Tests.Devices
         private static double Reading(Sensor sensor) => sensor.Value ?? double.NaN;
 
         [Fact]
-        public void ItemInventory_PublishesTheSumOfAllItems()
+        public void StartingInventory_PublishesTheSumOfAllItems()
         {
             using var items = new TempDataFile("MILK-1L|30", "BREAD|22");
-            using var loop = LoopFile("92");
-            var sensor = new ShelfStockSensor(loop.Path, items.Path);
+            var sensor = new ShelfStockSensor(items.Path);
 
             Assert.True(sensor.HasItemInventory);
             Assert.Equal(52, sensor.TotalItems);
@@ -37,11 +36,38 @@ namespace SmartShop.Tests.Devices
         }
 
         [Fact]
+        public void Polling_NeverChangesTheCount()
+        {
+            using var items = new TempDataFile("MILK-1L|30", "BREAD|22");
+            var sensor = new ShelfStockSensor(items.Path);
+
+            for (int i = 0; i < 50; i++)
+            {
+                sensor.ReadData();
+                sensor.GetTelemetry();
+            }
+
+            Assert.Equal(52, Reading(sensor));
+            Assert.Equal(52, sensor.TotalItems);
+        }
+
+        [Fact]
+        public void EditingTheStartingFileLater_DoesNotChangeTheCount()
+        {
+            using var items = new TempDataFile("MILK-1L|30");
+            var sensor = new ShelfStockSensor(items.Path);
+
+            File.WriteAllLines(items.Path, new[] { "MILK-1L|3" });
+            sensor.ReadData();
+
+            Assert.Equal(30, Reading(sensor));
+        }
+
+        [Fact]
         public void TryRemoveStock_DecreasesThePublishedTotal()
         {
             using var items = new TempDataFile("MILK-1L|30", "BREAD|22");
-            using var loop = LoopFile("92");
-            var sensor = new ShelfStockSensor(loop.Path, items.Path);
+            var sensor = new ShelfStockSensor(items.Path);
 
             bool removed = sensor.TryRemoveStock("MILK-1L", 4, out string? error);
 
@@ -53,11 +79,23 @@ namespace SmartShop.Tests.Devices
         }
 
         [Fact]
+        public void TelemetryAfterASale_CarriesTheNewCount()
+        {
+            using var items = new TempDataFile("MILK-1L|30");
+            var sensor = new ShelfStockSensor(items.Path);
+
+            sensor.TryRemoveStock("MILK-1L", 4, out _);
+            TelemetryPayload telemetry = sensor.GetTelemetry();
+
+            Assert.Equal(26, telemetry.Value);
+            Assert.Equal(sensor.DeviceId, telemetry.DeviceId);
+        }
+
+        [Fact]
         public void TryRemoveStock_DroppingBelowWarningThreshold_SetsWarning()
         {
             using var items = new TempDataFile("MILK-1L|25");
-            using var loop = LoopFile("92");
-            var sensor = new ShelfStockSensor(loop.Path, items.Path);
+            var sensor = new ShelfStockSensor(items.Path);
 
             sensor.TryRemoveStock("MILK-1L", 6, out _);
 
@@ -69,8 +107,7 @@ namespace SmartShop.Tests.Devices
         public void TryRemoveStock_DroppingBelowCriticalThreshold_SetsCritical()
         {
             using var items = new TempDataFile("MILK-1L|12");
-            using var loop = LoopFile("92");
-            var sensor = new ShelfStockSensor(loop.Path, items.Path);
+            var sensor = new ShelfStockSensor(items.Path);
 
             sensor.TryRemoveStock("MILK-1L", 5, out _);
 
@@ -82,8 +119,7 @@ namespace SmartShop.Tests.Devices
         public void TryRemoveStock_UnknownItem_ReturnsFalseWithMessage()
         {
             using var items = new TempDataFile("MILK-1L|30");
-            using var loop = LoopFile("92");
-            var sensor = new ShelfStockSensor(loop.Path, items.Path);
+            var sensor = new ShelfStockSensor(items.Path);
 
             bool removed = sensor.TryRemoveStock("BREAD", 1, out string? error);
 
@@ -96,8 +132,7 @@ namespace SmartShop.Tests.Devices
         public void TryRemoveStock_MoreThanAvailable_LeavesTheShelfUntouched()
         {
             using var items = new TempDataFile("MILK-1L|5");
-            using var loop = LoopFile("92");
-            var sensor = new ShelfStockSensor(loop.Path, items.Path);
+            var sensor = new ShelfStockSensor(items.Path);
 
             bool removed = sensor.TryRemoveStock("MILK-1L", 6, out string? error);
 
@@ -110,8 +145,7 @@ namespace SmartShop.Tests.Devices
         public void TryRemoveStock_NonPositiveQuantity_ReturnsFalse()
         {
             using var items = new TempDataFile("MILK-1L|30");
-            using var loop = LoopFile("92");
-            var sensor = new ShelfStockSensor(loop.Path, items.Path);
+            var sensor = new ShelfStockSensor(items.Path);
 
             Assert.False(sensor.TryRemoveStock("MILK-1L", 0, out _));
             Assert.False(sensor.TryRemoveStock("MILK-1L", -1, out _));
@@ -122,8 +156,7 @@ namespace SmartShop.Tests.Devices
         public void EmptyShelf_IsCriticalAndStillAvailable()
         {
             using var items = new TempDataFile("MILK-1L|0");
-            using var loop = LoopFile("92");
-            var sensor = new ShelfStockSensor(loop.Path, items.Path);
+            var sensor = new ShelfStockSensor(items.Path);
 
             Assert.Equal(0, Reading(sensor));
             Assert.Equal(DeviceStatus.Critical, sensor.Status);
@@ -131,16 +164,28 @@ namespace SmartShop.Tests.Devices
         }
 
         [Fact]
-        public void ReadData_WithItemInventory_StaysAvailable()
+        public void MissingStartingFile_StaysUnavailableWithoutThrowing()
         {
-            using var items = new TempDataFile("MILK-1L|30");
-            using var loop = LoopFile("92");
-            var sensor = new ShelfStockSensor(loop.Path, items.Path);
+            var sensor = new ShelfStockSensor(TempDataFile.MissingPath());
 
             sensor.ReadData();
 
-            Assert.Equal(30, Reading(sensor));
-            Assert.True(sensor.IsDataAvailable);
+            Assert.False(sensor.HasItemInventory);
+            Assert.False(sensor.IsDataAvailable);
+            Assert.Null(sensor.Value);
+            Assert.Equal(DeviceStatus.Warning, sensor.Status);
+        }
+
+        [Fact]
+        public void StartingFileWithNoUsableLines_StaysUnavailable()
+        {
+            using var items = new TempDataFile("# only a comment", "MILK-1L|not-a-number");
+            var sensor = new ShelfStockSensor(items.Path);
+
+            sensor.ReadData();
+
+            Assert.False(sensor.IsDataAvailable);
+            Assert.Null(sensor.Value);
         }
 
         [Fact]
@@ -193,18 +238,6 @@ namespace SmartShop.Tests.Devices
         }
 
         [Fact]
-        public void MissingLoopFile_StaysUnavailableWithoutThrowing()
-        {
-            var sensor = new ShelfStockSensor(TempDataFile.MissingPath());
-
-            sensor.ReadData();
-
-            Assert.False(sensor.IsDataAvailable);
-            Assert.Null(sensor.Value);
-            Assert.NotNull(sensor.LastSimulationError);
-        }
-
-        [Fact]
         public void BrokenItemFile_FallsBackToTheLoopFile()
         {
             using var loop = LoopFile("92");
@@ -215,6 +248,12 @@ namespace SmartShop.Tests.Devices
             Assert.False(sensor.HasItemInventory);
             Assert.Equal(92, Reading(sensor));
             Assert.True(sensor.IsDataAvailable);
+        }
+
+        [Fact]
+        public void Constructor_NullPath_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new ShelfStockSensor(null!));
         }
     }
 }
