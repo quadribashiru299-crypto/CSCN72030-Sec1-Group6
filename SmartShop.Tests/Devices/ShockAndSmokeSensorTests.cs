@@ -37,9 +37,9 @@ public class ShockAndSmokeSensorTests
         var sensor = new SmokeDetector(data.Path);
 
         DateTime beforeRead = DateTime.UtcNow;
-        sensor.ReadData();
-        DateTime afterRead = DateTime.UtcNow;
         TelemetryPayload first = sensor.GetTelemetry();
+        DateTime afterRead = DateTime.UtcNow;
+
         Assert.Equal(7, first.DeviceId);
         Assert.Equal("ppm", first.Unit);
         Assert.Equal(50d, first.Value);
@@ -68,10 +68,8 @@ public class ShockAndSmokeSensorTests
             invalidRecord,
             "30");
         var sensor = new SmokeDetector(data.Path);
-        sensor.ReadData();
         TelemetryPayload first = sensor.GetTelemetry();
 
-        sensor.ReadData();
         TelemetryPayload unavailable = sensor.GetTelemetry();
 
         Assert.False(unavailable.IsDataAvailable);
@@ -80,7 +78,7 @@ public class ShockAndSmokeSensorTests
         Assert.Equal(DeviceStatus.Warning, unavailable.Status);
         Assert.NotNull(sensor.LastReadError);
 
-        sensor.ReadData();
+        sensor.GetTelemetry();
         Assert.True(sensor.IsDataAvailable);
         Assert.Equal(30d, sensor.Value);
         Assert.Null(sensor.LastReadError);
@@ -91,7 +89,7 @@ public class ShockAndSmokeSensorTests
     {
         var sensor = new ShockSensor(TempDataFile.MissingPath());
 
-        sensor.ReadData();
+        sensor.GetTelemetry();
 
         Assert.False(sensor.IsDataAvailable);
         Assert.Null(sensor.Value);
