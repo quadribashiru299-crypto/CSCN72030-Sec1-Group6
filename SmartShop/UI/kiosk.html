@@ -6,6 +6,13 @@
 <title>SmartShop Self-Service Kiosk</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="kiosk.css" />
+<style>
+.receipt{background:#ecfdf8;border:1px solid #99dfcc;padding:18px;border-radius:16px;color:#11493f}
+.receipt h2{font-size:18px;margin:0 0 5px}
+#itemTotal{font-size:30px;letter-spacing:-1px}
+#itemCounts{list-style:none;padding:0;margin:10px 0}
+#itemCounts li{display:flex;justify-content:space-between;border-top:1px solid #b6e7d9;padding:6px 0;font-size:16px}
+</style>
 </head>
 <body>
 
@@ -80,6 +87,12 @@
   </section>
 
   <aside class="side">
+    <section class="receipt" aria-live="polite">
+      <h2>Your purchases</h2>
+      <strong id="itemTotal">0 items</strong>
+      <ul id="itemCounts"></ul>
+      <small>Count resets on refresh or sign-out.</small>
+    </section>
     <h2 class="side-title">Last Purchase</h2>
     <p class="muted" id="sideSub">Purchase telemetry</p>
 
@@ -120,6 +133,6 @@
   <span id="statusText">Ready · StationId: 1 · Awaiting simulated purchase</span>
 </footer>
 
-<script src="kiosk.js"></script>
+<script src="kiosk.js?v=counts1"></script>
 </body>
 </html>

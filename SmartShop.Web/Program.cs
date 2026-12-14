@@ -68,11 +68,24 @@ app.MapPost("/api/command", (CommandRequestDto request) =>
     }
 });
 
+var shelf = hub.Devices.OfType<SmartShop.Devices.ShelfStockSensor>().Single();
+
+app.MapPost("/api/restock", (RestockRequest request) =>
+{
+    lock (gate)
+    {
+        if (!shelf.TryRestock(request.ItemId, request.Quantity, out var error))
+            return Results.BadRequest(new { message = error });
+
+        return Results.Ok(new { stock = shelf.GetInventory()[request.ItemId!] });
+    }
+});
+
 app.MapGet("/api/kiosk/inventory", () =>
 {
     lock (gate)
     {
-        return Results.Ok(hub.Inventory());
+        return Results.Ok(shelf.GetInventory().ToDictionary(pair => pair.Key, pair => pair.Value));
     }
 });
 
@@ -115,7 +128,7 @@ app.MapGet("/api/entrance-lock", () =>
 
 // Only the timer advances the simulation, regardless of browser count.
 hub.Refresh();
-using var clock = new PeriodicTimer(TimeSpan.FromSeconds(1));
+using var clock = new PeriodicTimer(TimeSpan.FromSeconds(10));
 var sampling = SampleAsync();
 try
 {
@@ -150,3 +163,5 @@ internal record CommandRequestDto(int DeviceId, string? RequestedState, string? 
 
 internal record PurchaseRequestDto(string? ItemId, int StationId);
 
+
+internal record RestockRequest(string? ItemId, int Quantity);

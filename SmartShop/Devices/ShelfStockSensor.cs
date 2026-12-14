@@ -148,6 +148,24 @@ namespace SmartShop.Devices
             base.ReadData();
         }
 
+        public bool TryRestock(string? itemId, int quantity, out string? error)
+        {
+            if (string.IsNullOrWhiteSpace(itemId) || !_items.ContainsKey(itemId))
+                error = "Choose an existing product.";
+            else if (quantity <= 0)
+                error = "Enter a positive quantity.";
+            else if (quantity > MaxShelfCapacity - TotalItems)
+                error = $"Only {MaxShelfCapacity - TotalItems} spaces left on the shelf.";
+            else
+            {
+                _items[itemId] += quantity;
+                RefreshFromItems();
+                error = null;
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// Takes stock away for a completed sale. The change is applied only when
         /// the whole request can be satisfied, so a refused sale leaves the shelf
@@ -259,3 +277,4 @@ namespace SmartShop.Devices
         }
     }
 }
+

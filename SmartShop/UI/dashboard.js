@@ -7,6 +7,58 @@ const toast = $('#toast');
 let toastTimer;
 let devicesById = new Map();
 let restockAlerts = [];
+let devicesReady = false;
+let stockReady = false;
+
+// Only count device samples, never the separate inventory refresh.
+let previousWarnings = new Set();
+let activeDevices = [];
+let lastNoticeKey = '';
+
+function updateDeviceAlerts(devices) {
+  const warnings = new Set();
+  const active = [];
+  for (const device of devices) {
+    if (!device.available || ![1, 2].includes(device.status)) continue;
+    const urgent = device.status === 2;
+    warnings.add(device.id);
+    if (!urgent && !previousWarnings.has(device.id)) continue;
+    const name = device.name.replace(/([a-z])([A-Z])/g, '$1 $2');
+    active.push({ urgent, label: name + ' · Reading out of range' });
+  }
+  previousWarnings = warnings;
+  activeDevices = active;
+}
+
+function paintNotifications() {
+  const rows = activeDevices.slice();
+  for (const item of restockAlerts) {
+    if (!['Critical', 'Warning'].includes(item.level)) continue;
+    rows.push({ urgent: item.level === 'Critical', label: 'Restock ' + item.name });
+  }
+  rows.sort((a,b) => Number(b.urgent) - Number(a.urgent) || a.label.localeCompare(b.label));
+  const key = JSON.stringify([devicesReady, stockReady, rows]);
+  if (key === lastNoticeKey) return;
+  const bell = $('button[popovertarget="liveAlerts"]');
+  const badge = $('.badge', bell);
+  const count = rows.length;
+  badge.hidden = count === 0;
+  badge.textContent = String(count);
+  bell.setAttribute('aria-label', 'Notifications (' + count + ')');
+  $('#noticeState').textContent = !devicesReady || !stockReady
+    ? 'Waiting for live data. Alerts may be incomplete or outdated.'
+    : count ? count + (count === 1 ? ' active alert' : ' active alerts') : 'No active alerts';
+  const list = $('#noticeList');
+  const lines = rows.map(row => {
+    const li = document.createElement('li');
+    if (row.urgent) li.className = 'urgent';
+    li.textContent = (row.urgent ? 'Critical · ' : 'Warning · ') + row.label;
+    return li;
+  });
+  list.replaceChildren(...lines);
+  lastNoticeKey = key;
+}
+
 let baseWarnings = 0;
 let baseCritical = 0;
 let lastAlertKey = '';
@@ -203,6 +255,8 @@ function paintActuator(tile, device) {
 }
 
 function applySnapshot(devices) {
+  updateDeviceAlerts(devices);
+  devicesReady = true;
   devicesById = new Map(devices.map((device) => [device.id, device]));
 
   devices.forEach((device) => {
@@ -231,6 +285,7 @@ function applySnapshot(devices) {
 }
 
 function paintKpis() {
+  paintNotifications();
   const kpis = $$('.kpi');
   const warnings = baseWarnings + restockAlerts.filter((alert) => alert.level === 'Warning').length;
   const critical = baseCritical + restockAlerts.filter((alert) => alert.level === 'Critical').length;
@@ -320,6 +375,9 @@ async function refreshDevices() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     applySnapshot(await response.json());
   } catch (error) {
+    previousWarnings.clear();
+    devicesReady = false;
+    paintNotifications();
     showToast(`Cannot reach device hub: ${error.message}`, true);
   }
 }
@@ -397,6 +455,7 @@ async function refreshAlerts() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
     restockAlerts = await response.json();
+    stockReady = true;
     renderRestockEvents();
     renderRestockBanner();
     paintRestockTile();
@@ -412,6 +471,8 @@ async function refreshAlerts() {
     }
     lastAlertKey = key;
   } catch (error) {
+    stockReady = false;
+    paintNotifications();
     showToast(`Cannot load restock alerts: ${error.message}`, true);
   }
 }
@@ -492,3 +553,72 @@ document.addEventListener('change', (event) => {
   const deviceId = Number($('.id', tile).textContent.replace('ID', '').trim());
   sendCommand(deviceId, slider.value);
 });
+
+
+// Restock the same inventory used by the customer kiosk.
+const products = {'MILK-1L':'Milk 1 L', BREAD:'Bread', 'EGGS-12':'Eggs (12)',
+  'COFFEE-BEAN':'Coffee Beans', 'WATER-1L':'Water 1 L', APPLE:'Apple'};
+const stockPanel = $('#stockPanel');
+const stockMessage = $('#stockMessage');
+let stockVersion = 0;
+
+function createStockRow(id) {
+  const row = document.createElement('form');
+  const name = products[id] || id;
+  row.innerHTML = '<strong></strong><span></span><label>Add <input type="number" min="1" max="100" required value="1"></label><button>Restock</button>';
+  $('strong', row).textContent = name;
+  const input = $('input', row);
+  const button = $('button', row);
+  input.setAttribute('aria-label', 'Units to add for ' + name);
+  row.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const quantity = input.valueAsNumber;
+    button.disabled = input.disabled = true;
+    try {
+      const response = await fetch('/api/restock', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({itemId:id, quantity})
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        stockMessage.textContent = result.message || 'Check the quantity.';
+        return;
+      }
+      stockMessage.textContent = name + ' · Added ' + quantity + ' · ' + result.stock + ' in stock';
+      input.value = '1';
+      refreshStock();
+      refreshAlerts();
+      refreshDevices();
+    } catch {
+      stockMessage.textContent = 'Check the current stock before trying again.';
+    } finally {
+      button.disabled = input.disabled = false;
+    }
+  });
+  $('#stockRows').append(row);
+  return row;
+}
+
+const stockRows = new Map();
+async function refreshStock() {
+  if (!stockPanel.open) return;
+  const version = ++stockVersion;
+  try {
+    const response = await fetch('/api/kiosk/inventory', {cache:'no-store'});
+    if (!response.ok) throw new Error();
+    const inventory = await response.json();
+    if (version !== stockVersion) return;
+    let total = 0;
+    for (const [id, count] of Object.entries(inventory)) {
+      if (!stockRows.has(id)) stockRows.set(id, createStockRow(id));
+      $('span', stockRows.get(id)).textContent = count + ' in stock';
+      total += count;
+    }
+    $('#room').textContent = total + ' / 100 units';
+  } catch {
+    if (version === stockVersion) $('#room').textContent = 'Inventory unavailable';
+  }
+}
+stockPanel.addEventListener('toggle', refreshStock);
+setInterval(refreshStock, 1000);

@@ -6,6 +6,29 @@
 <title>SmartShop HMI Dashboard</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="dashboard.css?v=5" />
+<style>
+#restockBanner[hidden], [popovertarget="liveAlerts"] .badge[hidden] { display:none!important }
+#liveAlerts { position:fixed; inset:74px 4vw auto auto; margin:0; width:min(370px,92vw); box-sizing:border-box; max-height:70vh; overflow:auto; padding:16px; background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:14px; box-shadow:0 12px 36px #0f172a28 }
+.notice-head { display:flex; justify-content:space-between; align-items:center; font-size:18px }
+.notice-head button { border:none; background:var(--panel-2); color:inherit; border-radius:8px; font-size:22px; cursor:pointer; width:32px }
+#noticeList { list-style:none; margin:0; padding:0 }
+#noticeList li { padding:10px 12px; margin-top:10px; background:var(--panel-2); border-left:4px solid #ed9800; border-radius:6px; overflow-wrap:anywhere }
+#noticeList li.urgent { border-color:#ef4444 }
+#noticeState { margin:10px 0 0; font-size:14px }
+</style>
+<style>
+#stockPanel {background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;margin-top:14px}
+#stockPanel summary {cursor:pointer;font-weight:700}
+#room {font-weight:400;margin-left:10px;font-size:14px}
+#stockRows form {display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:10px 0;border-top:1px solid var(--border)}
+#stockRows strong {flex:1;min-width:125px}
+#stockRows span {min-width:110px}
+#stockRows input,#stockRows button {padding:8px;border-radius:8px;border:1px solid var(--border);font:inherit}
+#stockRows input {width:76px;background:var(--panel-2);color:inherit}
+#stockRows button {background:#067565;color:white;cursor:pointer;padding-inline:16px}
+#stockRows button:disabled {opacity:.55}
+#stockMessage {margin:10px 0;font-size:14px}
+</style>
 </head>
 <body>
 
@@ -36,11 +59,11 @@
     <input id="deviceSearch" type="search" placeholder="Search devices" aria-label="Search devices" />
     <kbd>⌘K</kbd>
   </label>
-  <button class="icon-btn" type="button" aria-label="Notifications">
+  <button class="icon-btn" type="button" aria-label="Notifications" popovertarget="liveAlerts">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
       <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z" /><path d="M10 20a2 2 0 0 0 4 0" />
     </svg>
-    <span class="badge">2</span>
+    <span class="badge" hidden></span>
   </button>
   <span class="chip-admin">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -84,6 +107,12 @@
     <strong>Restock needed</strong>
     <span id="restockBannerText"></span>
   </div>
+
+  <details id="stockPanel">
+    <summary>Inventory Management <span id="room"></span></summary>
+    <p id="stockMessage" role="status">Enter the number of units to add.</p>
+    <div id="stockRows"></div>
+  </details>
 
   <section class="kpis" aria-label="Status summary">
     <article class="kpi"><span class="kpi-label"><i class="dot ok"></i>Sensors</span>
@@ -326,6 +355,13 @@
   </section>
 </div>
 
-<script src="dashboard.js?v=5"></script>
+<section id="liveAlerts" popover aria-labelledby="liveHeading">
+  <div class="notice-head"><strong id="liveHeading">Active alerts</strong>
+    <button type="button" popovertarget="liveAlerts" popovertargetaction="hide" aria-label="Close alerts">×</button>
+  </div>
+  <p id="noticeState">Loading alerts…</p>
+  <ul id="noticeList"></ul>
+</section>
+<script src="dashboard.js?v=8"></script>
 </body>
 </html>

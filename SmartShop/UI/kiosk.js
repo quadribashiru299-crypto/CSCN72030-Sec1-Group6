@@ -8,6 +8,32 @@ const STATION_ID = 1;
 const signOut = document.getElementById('signOut');
 if (signOut) signOut.addEventListener('click', () => { window.location.href = 'login.html'; });
 
+// Count confirmed purchases on this page, independently of store telemetry.
+const purchases = new Map();
+function renderPurchases() {
+  const list = $('#itemCounts');
+  list.replaceChildren();
+  let total = 0;
+  for (const {name, quantity} of purchases.values()) {
+    total += quantity;
+    const row = document.createElement('li');
+    const count = document.createElement('strong');
+    count.textContent = '× ' + quantity;
+    row.append(name, count);
+    list.append(row);
+  }
+  $('#itemTotal').textContent = total + (total === 1 ? ' item' : ' items');
+}
+function recordPurchase(card) {
+  const {sku, name} = card.dataset;
+  const quantity = (purchases.get(sku)?.quantity ?? 0) + 1;
+  purchases.set(sku, {name, quantity});
+  renderPurchases();
+}
+window.addEventListener('pageshow', event => {
+  if (event.persisted) window.location.reload();
+});
+
 let activityCount = 0;
 let lastCheckoutValue = null;
 
@@ -127,6 +153,7 @@ $$('.product').forEach((card) => {
     if (before <= 0) return;
     button.disabled = true;
 
+    let confirmed = false;
     try {
       const response = await fetch('/api/kiosk/purchase', {
         method: 'POST',
@@ -137,6 +164,8 @@ $$('.product').forEach((card) => {
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Purchase was rejected.');
 
+      confirmed = true;
+      recordPurchase(card);
       if (result.checkoutTelemetry?.value !== undefined && result.checkoutTelemetry?.value !== null) {
         activityCount = Number(result.checkoutTelemetry.value);
       }
@@ -148,6 +177,11 @@ $$('.product').forEach((card) => {
       paintPurchasePanel(card, before, after, statusFor(after, warnAt));
     } catch (error) {
       button.disabled = false;
+      if (confirmed) {
+        $('#banner').hidden = false;
+        $('#banner').textContent = 'Purchase confirmed. Waiting for stock to refresh.';
+        return;
+      }
       $('#banner').hidden = false;
       $('#banner').classList.add('is-warn');
       $('#banner').textContent = error.message;
@@ -158,3 +192,4 @@ $$('.product').forEach((card) => {
 
 loadLiveState();
 setInterval(loadLiveState, 1000);
+
