@@ -3,7 +3,7 @@ using SmartShop.Models;
 
 namespace SmartShop.Devices;
 
-/// <summary>Reads simulated alarm feedback and applies supervisory overrides.</summary>
+/// <summary>Follows smoke readings or replays a file for standalone simulations.</summary>
 public sealed class AlarmController : Controller
 {
     public const string DeviceKey = "AlarmController";
@@ -12,7 +12,7 @@ public sealed class AlarmController : Controller
     public const string StateInactive = "Inactive";
     public const string TelemetryUnit = "bool";
 
-    private readonly LoopedDeviceFile _source;
+    private readonly LoopedDeviceFile? _source;
 
     public bool IsManualOverride { get; private set; }
     public string? LastReadError { get; private set; }
@@ -20,17 +20,24 @@ public sealed class AlarmController : Controller
     // Enables the simulated device rejection scenario in the usability test plan.
     public bool RejectCommands { get; set; }
 
-    public AlarmController(string dataFilePath, int deviceId = DefaultDeviceId)
+    public AlarmController(string? dataFilePath = null, int deviceId = DefaultDeviceId)
     {
-        _source = new LoopedDeviceFile(dataFilePath);
         DeviceId = deviceId;
         DeviceName = "Alarm";
-        Status = DeviceStatus.Warning;
+        if (dataFilePath is null)
+        {
+            ConfirmState(StateInactive);
+        }
+        else
+        {
+            _source = new LoopedDeviceFile(dataFilePath);
+            Status = DeviceStatus.Warning;
+        }
     }
 
     public override void ReadData()
     {
-        if (IsManualOverride)
+        if (IsManualOverride || _source is null)
         {
             return;
         }
@@ -88,7 +95,19 @@ public sealed class AlarmController : Controller
         return new CommandResult(true, state);
     }
 
-    public void ResumeSimulation() => IsManualOverride = false;
+    public void ApplySmoke(TelemetryPayload reading)
+    {
+        if (IsManualOverride || !reading.IsDataAvailable || RejectCommands)
+        {
+            return;
+        }
+
+        ConfirmState(reading.Status == DeviceStatus.Critical ? StateActive : StateInactive);
+    }
+
+    public void SetAutomaticMode(bool enabled) => IsManualOverride = !enabled;
+
+    public void ResumeSimulation() => SetAutomaticMode(true);
 
     public override TelemetryPayload GetTelemetry()
     {

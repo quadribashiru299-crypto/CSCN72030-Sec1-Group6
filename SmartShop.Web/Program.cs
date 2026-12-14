@@ -1,5 +1,5 @@
 using Microsoft.Extensions.FileProviders;
-using SmartShop.Devices;
+using SmartShop.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
@@ -15,23 +15,106 @@ defaultFiles.DefaultFileNames.Add("floorplan.html");
 app.UseDefaultFiles(defaultFiles);
 app.UseStaticFiles(new StaticFileOptions { FileProvider = uiFiles });
 
-var occupancy = new OccupancySensor(
-    Path.Combine(smartShopDir, "Data", "occupancy_sensor.txt"));
-var entranceLock = new EntranceLockController(
-    Path.Combine(smartShopDir, "Data", "entrance_lock.txt"));
-
-occupancy.ReadData();
-entranceLock.ReadData();
-
-var latestOccupancy = occupancy.GetTelemetry();
-var latestEntranceLock = entranceLock.GetTelemetry();
+var dataDirectory = Path.Combine(smartShopDir, "Data");
+var hub = new DeviceHub(dataDirectory);
 var gate = new object();
 
+app.MapGet("/api/control-mode", () =>
+{
+    lock (gate) { return Results.Ok(new { mode = hub.Mode }); }
+});
+
+app.MapPost("/api/control-mode", (ModeRequest request) =>
+{
+    lock (gate)
+    {
+        if (request.Mode is not ("Manual" or "Automatic"))
+            return Results.BadRequest(new { message = "Choose Manual or Automatic." });
+
+        hub.SetMode(request.Mode);
+        return Results.Ok(new { mode = hub.Mode });
+    }
+});
+
+app.MapGet("/api/devices", () =>
+{
+    lock (gate)
+    {
+        return Results.Ok(hub.Snapshot());
+    }
+});
+
+app.MapGet("/api/devices/{id:int}", (int id) =>
+{
+    lock (gate)
+    {
+        var device = hub.FindSnapshot(id);
+        return device is null
+            ? Results.NotFound(new { message = $"Device {id} was not found." })
+            : Results.Ok(device);
+    }
+});
+
+app.MapPost("/api/command", (CommandRequestDto request) =>
+{
+    lock (gate)
+    {
+        var result = hub.SendCommand(
+            request.DeviceId,
+            request.RequestedState ?? string.Empty,
+            string.IsNullOrWhiteSpace(request.AdminUserId) ? "admin-01" : request.AdminUserId.Trim());
+
+        return result.IsSuccess ? Results.Ok(result) : Results.Conflict(result);
+    }
+});
+
+var shelf = hub.Devices.OfType<SmartShop.Devices.ShelfStockSensor>().Single();
+
+app.MapPost("/api/restock", (RestockRequest request) =>
+{
+    lock (gate)
+    {
+        if (!shelf.TryRestock(request.ItemId, request.Quantity, out var error))
+            return Results.BadRequest(new { message = error });
+
+        return Results.Ok(new { stock = shelf.GetInventory()[request.ItemId!] });
+    }
+});
+
+app.MapGet("/api/kiosk/inventory", () =>
+{
+    lock (gate)
+    {
+        return Results.Ok(shelf.GetInventory().ToDictionary(pair => pair.Key, pair => pair.Value));
+    }
+});
+
+app.MapGet("/api/restock-alerts", () =>
+{
+    lock (gate)
+    {
+        return Results.Ok(hub.RestockAlerts());
+    }
+});
+
+app.MapPost("/api/kiosk/purchase", (PurchaseRequestDto request) =>
+{
+    lock (gate)
+    {
+        var result = hub.Purchase(
+            request.ItemId ?? string.Empty,
+            request.StationId <= 0 ? 1 : request.StationId);
+
+        return result.IsSuccess ? Results.Ok(result) : Results.Conflict(result);
+    }
+});
+
+// Compatibility endpoints used by earlier floor-plan revisions.
 app.MapGet("/api/occupancy", () =>
 {
     lock (gate)
     {
-        return Results.Ok(latestOccupancy);
+        return Results.Ok(hub.FindSnapshot(5));
     }
 });
 
@@ -39,37 +122,46 @@ app.MapGet("/api/entrance-lock", () =>
 {
     lock (gate)
     {
-        return Results.Ok(latestEntranceLock);
+        return Results.Ok(hub.FindSnapshot(11));
     }
 });
 
-using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
-var sampling = SampleDevicesAsync();
-
+// Only the timer advances the simulation, regardless of browser count.
+hub.Refresh();
+using var clock = new PeriodicTimer(TimeSpan.FromSeconds(10));
+var sampling = SampleAsync();
 try
 {
     await app.RunAsync();
 }
 finally
 {
-    timer.Dispose();
+    clock.Dispose();
     await sampling;
 }
 
-async Task SampleDevicesAsync()
+async Task SampleAsync()
 {
-    while (await timer.WaitForNextTickAsync())
+    try
     {
-        occupancy.ReadData();
-        entranceLock.ReadData();
-
-        var occupancyReading = occupancy.GetTelemetry();
-        var lockReading = entranceLock.GetTelemetry();
-
-        lock (gate)
+        while (await clock.WaitForNextTickAsync())
         {
-            latestOccupancy = occupancyReading;
-            latestEntranceLock = lockReading;
+            lock (gate) { hub.Refresh(); }
         }
     }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Device sampling stopped");
+        app.Lifetime.StopApplication();
+        throw;
+    }
 }
+
+internal record ModeRequest(string? Mode);
+
+internal record CommandRequestDto(int DeviceId, string? RequestedState, string? AdminUserId);
+
+internal record PurchaseRequestDto(string? ItemId, int StationId);
+
+
+internal record RestockRequest(string? ItemId, int Quantity);
