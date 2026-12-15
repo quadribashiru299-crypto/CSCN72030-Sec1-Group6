@@ -62,8 +62,18 @@ app.MapPost("/api/command", (CommandRequestDto request) =>
         var result = hub.SendCommand(
             request.DeviceId,
             request.RequestedState ?? string.Empty,
-            string.IsNullOrWhiteSpace(request.AdminUserId) ? "admin-01" : request.AdminUserId.Trim());
+            request.AdminUserId?.Trim() ?? string.Empty);
 
+        return result.IsSuccess ? Results.Ok(result) : Results.Conflict(result);
+    }
+});
+
+// Checkout lane back to its simulation file after an admin override.
+app.MapPost("/api/checkout-station/resume", (ResumeRequest? request) =>
+{
+    lock (gate)
+    {
+        var result = hub.ResumeCheckout(request?.AdminUserId?.Trim() ?? string.Empty);
         return result.IsSuccess ? Results.Ok(result) : Results.Conflict(result);
     }
 });
@@ -169,6 +179,8 @@ async Task SampleAsync()
 internal record ModeRequest(string? Mode);
 
 internal record CommandRequestDto(int DeviceId, string? RequestedState, string? AdminUserId);
+
+internal record ResumeRequest(string? AdminUserId);
 
 internal record PurchaseRequestDto(string? ItemId, int StationId);
 
