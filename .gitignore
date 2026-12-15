@@ -11,6 +11,10 @@
 *.sln.docstates
 
 ## Database & temporary test logs
+*.db
 *.db-shm
 *.db-wal
 TestResults/
+
+## Demo release
+Demo/

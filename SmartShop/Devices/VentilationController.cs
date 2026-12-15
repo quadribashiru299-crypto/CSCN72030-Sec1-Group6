@@ -8,7 +8,10 @@ namespace SmartShop.Devices
 {
     public class VentilationController : Controller
     {
+        public const int DefaultDeviceId = 9;
+
         public string HvacMode => CurrentConfig.State;
+        public bool IsAutomatic { get; private set; }
         public int FanSpeedPercent
         {
             get
@@ -58,6 +61,7 @@ namespace SmartShop.Devices
                 HvacMode = "Heat";
             }
 
+            IsAutomatic = HvacMode == "Auto";
             this.CurrentConfig = new DeviceConfig
             {
                 State = HvacMode,
@@ -127,6 +131,30 @@ namespace SmartShop.Devices
             CurrentConfig = newConfig;
         }
 
+        public void ApplyTemperature(TelemetryPayload reading, ThresholdConfig thresholds)
+        {
+            if (!IsAutomatic || !reading.IsDataAvailable || reading.Value is not double temperature)
+            {
+                return;
+            }
+
+            if (thresholds.HighWarning is double warm && temperature >= warm)
+            {
+                TurnOnCool();
+            }
+            else if (thresholds.LowWarning is double cold && temperature <= cold)
+            {
+                TurnOnHeat();
+            }
+            else
+            {
+                TurnOnAuto();
+            }
+
+            SetFanSpeed(HvacMode == "Auto" ? 0 : 100);
+            LastUpdated = DateTime.UtcNow;
+        }
+
         public override TelemetryPayload GetTelemetry()
         {
             int fanSpeed = FanSpeedPercent;
@@ -134,7 +162,10 @@ namespace SmartShop.Devices
             {
                 fanSpeed = 0;
             }
-            TelemetryPayload payload = new TelemetryPayload(DeviceId, fanSpeed, "%", Status);
+            TelemetryPayload payload = new TelemetryPayload(DeviceId, fanSpeed, "%", Status)
+            {
+                Timestamp = LastUpdated
+            };
             return payload;
         }
 
@@ -164,6 +195,7 @@ namespace SmartShop.Devices
             if (cmd.RequestedState.Trim().Equals("Off", StringComparison.OrdinalIgnoreCase))
             {
                 this.TurnOff();
+                IsAutomatic = false;
                 LastUpdated = DateTime.UtcNow;
                 CommandResult offResult = new CommandResult(true, CurrentConfig.State, null);
                 return offResult;
@@ -172,6 +204,7 @@ namespace SmartShop.Devices
             if (cmd.RequestedState.Trim().Equals("Auto", StringComparison.OrdinalIgnoreCase))
             {
                 this.TurnOnAuto();
+                IsAutomatic = true;
                 LastUpdated = DateTime.UtcNow;
                 CommandResult autoResult = new CommandResult(true, CurrentConfig.State, null);
                 return autoResult;
@@ -180,6 +213,7 @@ namespace SmartShop.Devices
             if (cmd.RequestedState.Trim().Equals("Cool", StringComparison.OrdinalIgnoreCase))
             {
                 this.TurnOnCool();
+                IsAutomatic = false;
                 LastUpdated = DateTime.UtcNow;
                 CommandResult coolResult = new CommandResult(true, CurrentConfig.State, null);
                 return coolResult;
@@ -188,6 +222,7 @@ namespace SmartShop.Devices
             if (cmd.RequestedState.Trim().Equals("Boost", StringComparison.OrdinalIgnoreCase))
             {
                 this.TurnOnBoost();
+                IsAutomatic = false;
                 LastUpdated = DateTime.UtcNow;
                 CommandResult boostResult = new CommandResult(true, CurrentConfig.State, null);
                 return boostResult;
@@ -196,6 +231,7 @@ namespace SmartShop.Devices
             if (cmd.RequestedState.Trim().Equals("Heat", StringComparison.OrdinalIgnoreCase))
             {
                 this.TurnOnHeat();
+                IsAutomatic = false;
                 LastUpdated = DateTime.UtcNow;
                 CommandResult heatResult = new CommandResult(true, CurrentConfig.State, null);
                 return heatResult;
@@ -205,6 +241,7 @@ namespace SmartShop.Devices
             if (int.TryParse(cmd.RequestedState.Trim(), out int fanSpeed) && fanSpeed >= 0 && fanSpeed <= 100)
             {
                 SetFanSpeed(fanSpeed);
+                IsAutomatic = false;
                 if(CurrentConfig.State == "Off" && fanSpeed > 0)
                 {
                     this.TurnOnAuto();

@@ -1,6 +1,5 @@
 using Microsoft.Extensions.FileProviders;
-using SmartShop.Devices;
-using SmartShop.Models;
+using SmartShop.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
@@ -16,31 +15,134 @@ defaultFiles.DefaultFileNames.Add("floorplan.html");
 app.UseDefaultFiles(defaultFiles);
 app.UseStaticFiles(new StaticFileOptions { FileProvider = uiFiles });
 
-var occupancy = new OccupancySensor(
-    Path.Combine(smartShopDir, "Data", "occupancy_sensor.txt"));
-var entranceLock = new EntranceLockController(
-    Path.Combine(smartShopDir, "Data", "entrance_lock.txt"));
-
-occupancy.ReadData();
-entranceLock.ReadData();
-
-// Checkout station (device 10): read on the same timer; admin commands also
-// refresh the snapshot so the panel sees the confirmed state immediately.
-var checkoutStation = new CheckoutStationController(
-    Path.Combine(smartShopDir, "Data", "checkout_station.txt"));
-var checkoutGate = new object(); // guards the controller: timer reads vs. admin commands
-checkoutStation.ReadData();
-var latestCheckout = CheckoutStationView.From(checkoutStation);
-
-var latestOccupancy = occupancy.GetTelemetry();
-var latestEntranceLock = entranceLock.GetTelemetry();
+var dataDirectory = Path.Combine(smartShopDir, "Data");
+// SQLite history (EventLog + AuditTrail). The dashboard still runs if the database can't open.
+SmartShop.Storage.Logger? logger = null;
+try
+{
+    logger = new SmartShop.Storage.Logger(Path.Combine(app.Environment.ContentRootPath, "smartshop.db"));
+}
+catch (Exception ex)
+{
+    app.Logger.LogWarning(ex, "SQLite logging is off");
+}
+var hub = new DeviceHub(dataDirectory, logger);
 var gate = new object();
 
+app.MapGet("/api/control-mode", () =>
+{
+    lock (gate) { return Results.Ok(new { mode = hub.Mode }); }
+});
+
+app.MapPost("/api/control-mode", (ModeRequest request) =>
+{
+    lock (gate)
+    {
+        if (request.Mode is not ("Manual" or "Automatic"))
+            return Results.BadRequest(new { message = "Choose Manual or Automatic." });
+
+        hub.SetMode(request.Mode);
+        return Results.Ok(new { mode = hub.Mode });
+    }
+});
+
+app.MapGet("/api/devices", () =>
+{
+    lock (gate)
+    {
+        return Results.Ok(hub.Snapshot());
+    }
+});
+
+app.MapGet("/api/devices/{id:int}", (int id) =>
+{
+    lock (gate)
+    {
+        var device = hub.FindSnapshot(id);
+        return device is null
+            ? Results.NotFound(new { message = $"Device {id} was not found." })
+            : Results.Ok(device);
+    }
+});
+
+app.MapPost("/api/command", (CommandRequestDto request) =>
+{
+    lock (gate)
+    {
+        var result = hub.SendCommand(
+            request.DeviceId,
+            request.RequestedState ?? string.Empty,
+            request.AdminUserId?.Trim() ?? string.Empty);
+
+        return result.IsSuccess ? Results.Ok(result) : Results.Conflict(result);
+    }
+});
+
+// Checkout lane back to its simulation file after an admin override.
+app.MapPost("/api/checkout-station/resume", (ResumeRequest? request) =>
+{
+    lock (gate)
+    {
+        var result = hub.ResumeCheckout(request?.AdminUserId?.Trim() ?? string.Empty);
+        return result.IsSuccess ? Results.Ok(result) : Results.Conflict(result);
+    }
+});
+
+var shelf = hub.Devices.OfType<SmartShop.Devices.ShelfStockSensor>().Single();
+
+app.MapPost("/api/restock", (RestockRequest request) =>
+{
+    lock (gate)
+    {
+        if (!shelf.TryRestock(request.ItemId, request.Quantity, out var error))
+            return Results.BadRequest(new { message = error });
+
+        return Results.Ok(new { stock = shelf.GetInventory()[request.ItemId!] });
+    }
+});
+
+app.MapGet("/api/kiosk/inventory", () =>
+{
+    lock (gate)
+    {
+        return Results.Ok(shelf.GetInventory().ToDictionary(pair => pair.Key, pair => pair.Value));
+    }
+});
+
+app.MapGet("/api/events", (int? limit) =>
+{
+    lock (gate)
+    {
+        return Results.Ok(hub.Events.Recent(limit ?? 50));
+    }
+});
+
+app.MapGet("/api/restock-alerts", () =>
+{
+    lock (gate)
+    {
+        return Results.Ok(hub.RestockAlerts());
+    }
+});
+
+app.MapPost("/api/kiosk/purchase", (PurchaseRequestDto request) =>
+{
+    lock (gate)
+    {
+        var result = hub.Purchase(
+            request.ItemId ?? string.Empty,
+            request.StationId <= 0 ? 1 : request.StationId);
+
+        return result.IsSuccess ? Results.Ok(result) : Results.Conflict(result);
+    }
+});
+
+// Compatibility endpoints used by earlier floor-plan revisions.
 app.MapGet("/api/occupancy", () =>
 {
     lock (gate)
     {
-        return Results.Ok(latestOccupancy);
+        return Results.Ok(hub.FindSnapshot(5));
     }
 });
 
@@ -48,105 +150,49 @@ app.MapGet("/api/entrance-lock", () =>
 {
     lock (gate)
     {
-        return Results.Ok(latestEntranceLock);
+        return Results.Ok(hub.FindSnapshot(11));
     }
 });
 
-app.MapGet("/api/checkout-station", () =>
-{
-    lock (gate)
-    {
-        return Results.Ok(latestCheckout);
-    }
-});
-
-// REQ-CTL-005: an administrator opens or closes the lane.
-// REQ-CTL-007: a rejected command returns the unchanged confirmed state.
-app.MapPost("/api/checkout-station/command", (CheckoutCommandBody? body) =>
-{
-    if (body is null || string.IsNullOrWhiteSpace(body.RequestedState))
-    {
-        return Results.BadRequest(new { error = "Send { requestedState: \"Open\" | \"Closed\", adminUserId }." });
-    }
-
-    CommandResult result;
-    CheckoutStationView view;
-    lock (checkoutGate)
-    {
-        result = checkoutStation.SetConfig(new CommandRequest(
-            checkoutStation.DeviceId, body.RequestedState, body.AdminUserId ?? string.Empty));
-        view = CheckoutStationView.From(checkoutStation);
-    }
-    lock (gate) { latestCheckout = view; }
-
-    var payload = new { result.IsSuccess, result.ConfirmedState, result.ErrorMessage, Station = view };
-    return result.IsSuccess ? Results.Ok(payload) : Results.UnprocessableEntity(payload);
-});
-
-app.MapPost("/api/checkout-station/resume", () =>
-{
-    CheckoutStationView view;
-    lock (checkoutGate)
-    {
-        checkoutStation.ResumeSimulation();
-        view = CheckoutStationView.From(checkoutStation);
-    }
-    lock (gate) { latestCheckout = view; }
-    return Results.Ok(view);
-});
-
-using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
-var sampling = SampleDevicesAsync();
-
+// Only the timer advances the simulation, regardless of browser count.
+hub.Refresh();
+hub.RecordChanges();
+using var clock = new PeriodicTimer(TimeSpan.FromSeconds(10));
+var sampling = SampleAsync();
 try
 {
     await app.RunAsync();
 }
 finally
 {
-    timer.Dispose();
+    clock.Dispose();
     await sampling;
 }
 
-async Task SampleDevicesAsync()
+async Task SampleAsync()
 {
-    while (await timer.WaitForNextTickAsync())
+    try
     {
-        occupancy.ReadData();
-        entranceLock.ReadData();
-
-        var occupancyReading = occupancy.GetTelemetry();
-        var lockReading = entranceLock.GetTelemetry();
-
-        CheckoutStationView checkoutReading;
-        lock (checkoutGate)
+        while (await clock.WaitForNextTickAsync())
         {
-            checkoutStation.ReadData();
-            checkoutReading = CheckoutStationView.From(checkoutStation);
+            lock (gate) { hub.Refresh(); hub.RecordChanges(); }
         }
-
-        lock (gate)
-        {
-            latestOccupancy = occupancyReading;
-            latestEntranceLock = lockReading;
-            latestCheckout = checkoutReading;
-        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Device sampling stopped");
+        app.Lifetime.StopApplication();
+        throw;
     }
 }
 
-/// <summary>Body of POST /api/checkout-station/command.</summary>
-record CheckoutCommandBody(string? RequestedState, string? AdminUserId);
+internal record ModeRequest(string? Mode);
 
-/// <summary>What the detail panel needs: the shared telemetry plus the readable state.</summary>
-record CheckoutStationView(
-    TelemetryPayload Telemetry,
-    string State,
-    bool IsManualOverride,
-    string? LastReadError)
-{
-    public static CheckoutStationView From(CheckoutStationController station) => new(
-        station.GetTelemetry(),
-        station.GetConfig().State,
-        station.IsManualOverride,
-        station.LastReadError);
-}
+internal record CommandRequestDto(int DeviceId, string? RequestedState, string? AdminUserId);
+
+internal record ResumeRequest(string? AdminUserId);
+
+internal record PurchaseRequestDto(string? ItemId, int StationId);
+
+
+internal record RestockRequest(string? ItemId, int Quantity);

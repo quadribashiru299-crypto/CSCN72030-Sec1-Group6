@@ -4,7 +4,31 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SmartShop HMI Dashboard</title>
-<link rel="stylesheet" href="dashboard.css" />
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="dashboard.css?v=5" />
+<style>
+#restockBanner[hidden], [popovertarget="liveAlerts"] .badge[hidden] { display:none!important }
+#liveAlerts { position:fixed; inset:74px 4vw auto auto; margin:0; width:min(370px,92vw); box-sizing:border-box; max-height:70vh; overflow:auto; padding:16px; background:var(--panel); color:var(--text); border:1px solid var(--border); border-radius:14px; box-shadow:0 12px 36px #0f172a28 }
+.notice-head { display:flex; justify-content:space-between; align-items:center; font-size:18px }
+.notice-head button { border:none; background:var(--panel-2); color:inherit; border-radius:8px; font-size:22px; cursor:pointer; width:32px }
+#noticeList { list-style:none; margin:0; padding:0 }
+#noticeList li { padding:10px 12px; margin-top:10px; background:var(--panel-2); border-left:4px solid #ed9800; border-radius:6px; overflow-wrap:anywhere }
+#noticeList li.urgent { border-color:#ef4444 }
+#noticeState { margin:10px 0 0; font-size:14px }
+</style>
+<style>
+#stockPanel {background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;margin-top:14px}
+#stockPanel summary {cursor:pointer;font-weight:700}
+#room {font-weight:400;margin-left:10px;font-size:14px}
+#stockRows form {display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:10px 0;border-top:1px solid var(--border)}
+#stockRows strong {flex:1;min-width:125px}
+#stockRows span {min-width:110px}
+#stockRows input,#stockRows button {padding:8px;border-radius:8px;border:1px solid var(--border);font:inherit}
+#stockRows input {width:76px;background:var(--panel-2);color:inherit}
+#stockRows button {background:#067565;color:white;cursor:pointer;padding-inline:16px}
+#stockRows button:disabled {opacity:.55}
+#stockMessage {margin:10px 0;font-size:14px}
+</style>
 </head>
 <body>
 
@@ -35,11 +59,11 @@
     <input id="deviceSearch" type="search" placeholder="Search devices" aria-label="Search devices" />
     <kbd>⌘K</kbd>
   </label>
-  <button class="icon-btn" type="button" aria-label="Notifications">
+  <button class="icon-btn" type="button" aria-label="Notifications" popovertarget="liveAlerts">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
       <path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z" /><path d="M10 20a2 2 0 0 0 4 0" />
     </svg>
-    <span class="badge">2</span>
+    <span class="badge" hidden></span>
   </button>
   <span class="chip-admin">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -59,7 +83,7 @@
     </svg>
   </button>
   <span class="avatar">WM</span>
-  <button class="link-btn" type="button">Sign out</button>
+  <button class="link-btn" id="signOut" type="button">Sign out</button>
 </header>
 
 <main>
@@ -75,6 +99,20 @@
       <strong>Store 01</strong><i>·</i><span class="muted">Simulation</span>
     </div>
   </div>
+
+  <div class="restock-banner" id="restockBanner" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M12 3l10 18H2Z" /><path d="M12 10v4" /><path d="M12 17h.01" />
+    </svg>
+    <strong>Restock needed</strong>
+    <span id="restockBannerText"></span>
+  </div>
+
+  <details id="stockPanel">
+    <summary>Inventory Management <span id="room"></span></summary>
+    <p id="stockMessage" role="status">Enter the number of units to add.</p>
+    <div id="stockRows"></div>
+  </details>
 
   <section class="kpis" aria-label="Status summary">
     <article class="kpi"><span class="kpi-label"><i class="dot ok"></i>Sensors</span>
@@ -159,7 +197,11 @@
 
       <div class="sec-head">
         <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v8" /><circle cx="12" cy="16" r="4" /></svg>Actuators (5)</h2>
-        <span class="muted small">Administrator control enabled</span>
+        <div class="mode-switch" role="group" aria-label="Control mode">
+          <span class="mode-label">Control mode</span>
+          <button class="mode-btn is-on" type="button" data-mode="Manual">Manual</button>
+          <button class="mode-btn" type="button" data-mode="Automatic">Automatic</button>
+        </div>
       </div>
 
       <div class="grid actuators">
@@ -173,10 +215,16 @@
 
         <article class="tile actuator">
           <div class="tile-top"><span class="name">VentilationController</span><span class="id">ID 09</span></div>
-          <div class="act-state"><span class="pill ok">On</span><strong>62%</strong></div>
+          <div class="act-state"><span class="pill ok">Auto</span><strong>62%</strong></div>
+          <div class="seg seg-wrap" role="group" aria-label="HVAC mode">
+            <button class="seg-btn" type="button">Off</button>
+            <button class="seg-btn is-on" type="button">Auto</button>
+            <button class="seg-btn" type="button">Cool</button>
+            <button class="seg-btn" type="button">Boost</button>
+            <button class="seg-btn" type="button">Heat</button>
+          </div>
           <input class="slider" id="fan" type="range" min="0" max="100" value="62" aria-label="Fan speed" />
-          <div class="tile-foot"><span class="muted small">Since 14:31 · confirmed</span>
-            <button class="btn ghost" type="button" data-toggle="On|Off">Turn off</button></div>
+          <div class="tile-foot"><span class="muted small">Since 14:31 · confirmed</span></div>
         </article>
 
         <article class="tile actuator">
@@ -213,7 +261,7 @@
     <aside class="log" aria-label="Event and audit log">
       <div class="log-head">
         <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6h14M5 12h14M5 18h9" /></svg>Event log</h2>
-        <span class="pill ok live"><i class="dot"></i>Streaming</span>
+        <span class="pill ok live" id="logStatus"><i class="dot"></i>Streaming</span>
       </div>
       <p class="muted small">Device events and administrator commands</p>
 
@@ -223,30 +271,12 @@
         <button class="tab" data-tab="commands" role="tab">Commands</button>
       </div>
 
-      <ul class="events" data-panel="all">
-        <li class="event crit"><span class="ico"></span><div><strong>Smoke detected</strong><em>Critical · ID 07 · 8.0% · Stockroom</em></div><time>14:32:06</time></li>
-        <li class="event warn"><span class="ico"></span><div><strong>Store temperature above limit</strong><em>Warning · ID 01 · 28.4 °C</em></div><time>14:31:58</time></li>
-        <li class="event cmd"><span class="ico"></span><div><strong>Ventilation turned on</strong><em>Command · ID 09 · Administrator</em></div><time>14:31:41</time></li>
-        <li class="event warn"><span class="ico"></span><div><strong>Shelf stock below threshold</strong><em>Warning · ID 04 · 12 count</em></div><time>14:31:22</time></li>
-        <li class="event cmd"><span class="ico"></span><div><strong>Entrance unlocked</strong><em>Command · ID 11 · Administrator</em></div><time>14:30:54</time></li>
-        <li class="event cmd"><span class="ico"></span><div><strong>Checkout station enabled</strong><em>Command · ID 10 · Administrator</em></div><time>14:30:18</time></li>
-        <li class="event info"><span class="ico"></span><div><strong>Sensor polling resumed</strong><em>System · 7 sensors reporting</em></div><time>14:29:52</time></li>
-      </ul>
+      <ul class="events" data-panel="all" aria-live="polite"></ul>
+      <ul class="events is-hidden" data-panel="alerts"></ul>
+      <ul class="events is-hidden" data-panel="commands"></ul>
+      <p class="muted small events-empty" id="eventsEmpty">Waiting for the first events…</p>
 
-      <ul class="events is-hidden" data-panel="alerts">
-        <li class="event crit"><span class="ico"></span><div><strong>Smoke detected</strong><em>Critical · ID 07 · 8.0% · Stockroom</em></div><time>14:32:06</time></li>
-        <li class="event warn"><span class="ico"></span><div><strong>Store temperature above limit</strong><em>Warning · ID 01 · 28.4 °C</em></div><time>14:31:58</time></li>
-        <li class="event warn"><span class="ico"></span><div><strong>Shelf stock below threshold</strong><em>Warning · ID 04 · 12 count</em></div><time>14:31:22</time></li>
-      </ul>
-
-      <ul class="events is-hidden" data-panel="commands">
-        <li class="event cmd"><span class="ico"></span><div><strong>Ventilation turned on</strong><em>SetConfig · ID 09 · Inactive → On · Confirmed</em></div><time>14:31:41</time></li>
-        <li class="event cmd"><span class="ico"></span><div><strong>Entrance unlocked</strong><em>SetConfig · ID 11 · Locked → Unlocked · Confirmed</em></div><time>14:30:54</time></li>
-        <li class="event cmd"><span class="ico"></span><div><strong>Checkout station enabled</strong><em>SetConfig · ID 10 · Closed → Open · Confirmed</em></div><time>14:30:18</time></li>
-        <li class="event reject"><span class="ico"></span><div><strong>Alarm change rejected</strong><em>Unauthenticated · ID 12 · Active → — · Rejected</em></div><time>13:58:02</time></li>
-      </ul>
-
-      <div class="log-foot"><span class="muted small">Showing 7 recent events</span><span class="muted small">Store time</span></div>
+      <div class="log-foot"><span class="muted small" id="logCount">Showing 0 recent events</span><span class="muted small">Store time</span></div>
     </aside>
   </div>
 </main>
@@ -307,6 +337,13 @@
   </section>
 </div>
 
-<script src="dashboard.js"></script>
+<section id="liveAlerts" popover aria-labelledby="liveHeading">
+  <div class="notice-head"><strong id="liveHeading">Active alerts</strong>
+    <button type="button" popovertarget="liveAlerts" popovertargetaction="hide" aria-label="Close alerts">×</button>
+  </div>
+  <p id="noticeState">Loading alerts…</p>
+  <ul id="noticeList"></ul>
+</section>
+<script src="dashboard.js?v=8"></script>
 </body>
 </html>
