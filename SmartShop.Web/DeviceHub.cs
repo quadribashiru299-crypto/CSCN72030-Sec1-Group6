@@ -66,7 +66,7 @@ public sealed partial class DeviceHub
         {
             // Temperature advances inside GetTelemetry. Lock and alarm follow sensors.
             if (device is StoreTemperatureSensor or EntranceLockController or AlarmController)
-                continue;
+                { continue; }
             device.ReadData();
         }
 
@@ -74,8 +74,8 @@ public sealed partial class DeviceHub
         var reading = temperature.GetTelemetry();
         if (Mode == "Automatic")
         {
-            Get<EntranceLockController>().ApplyOccupancy(Get<OccupancySensor>().GetTelemetry());
-            Get<AlarmController>().ApplySmoke(Get<SmokeDetector>().GetTelemetry());
+            Get<EntranceLockController>().ApplyOccupancy(Get<OccupancySensor>().GetCurrentTelemetry());
+            Get<AlarmController>().ApplySmoke(Get<SmokeDetector>().GetCurrentTelemetry());
             Get<VentilationController>().ApplyTemperature(reading, temperature.Thresholds);
         }
 
