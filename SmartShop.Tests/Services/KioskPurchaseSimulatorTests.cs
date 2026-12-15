@@ -7,93 +7,109 @@ namespace SmartShop.Tests.Services
 {
     public class KioskPurchaseSimulatorTests
     {
-        /// <summary>In-memory stand-in for ShelfStockSensor.</summary>
-        private sealed class FakeShelf : IShelfStock
-        {
-            public Dictionary<string, int> Stock { get; } = new(StringComparer.OrdinalIgnoreCase);
+        private const int ShelfDeviceId = ShelfStockSensor.DefaultDeviceId;
+        private const int CheckoutDeviceId = CheckoutSensor.DefaultDeviceId;
 
-            public bool TryRemoveStock(string itemId, int quantity, out string? errorMessage)
-            {
-                if (!Stock.TryGetValue(itemId, out int available))
-                {
-                    errorMessage = $"Unknown item '{itemId}'.";
-                    return false;
-                }
-                if (available < quantity)
-                {
-                    errorMessage = $"Only {available} left.";
-                    return false;
-                }
-                Stock[itemId] = available - quantity;
-                errorMessage = null;
-                return true;
-            }
+        private static ShelfStockSensor CreateShelf(params string[] lines)
+        {
+            TempDataFile file = new TempDataFile(lines);
+            ShelfStockSensor shelf = new ShelfStockSensor(file.Path);
+            file.Dispose();
+            return shelf;
         }
 
-        private static (KioskPurchaseSimulator kiosk, CheckoutSensor sensor, FakeShelf shelf) Create(int milk = 5)
+        private static List<TelemetryPayload> ListenOn(MessageBus bus)
         {
-            var sensor = new CheckoutSensor(TempDataFile.MissingPath());
-            var shelf = new FakeShelf();
-            shelf.Stock["MILK-1L"] = milk;
-            return (new KioskPurchaseSimulator(sensor, shelf), sensor, shelf);
+            List<TelemetryPayload> received = new List<TelemetryPayload>();
+            bus.Subscribe(payload => received.Add(payload), "test listener");
+            return received;
         }
 
         [Fact]
-        public void SimulatePurchase_DecrementsStockAndAddsCheckoutActivity()
+        public void SimulatePurchase_RemovesStockAndAddsCheckoutActivity()
         {
-            var (kiosk, sensor, shelf) = Create(milk: 5);
+            ShelfStockSensor shelf = CreateShelf("MILK-1L|5", "BREAD|3");
+            CheckoutSensor checkout = new CheckoutSensor(TempDataFile.MissingPath());
+            KioskPurchaseSimulator kiosk = new KioskPurchaseSimulator(checkout, shelf);
+            MessageBus bus = new();
 
-            KioskPurchaseResult result = kiosk.SimulatePurchase("MILK-1L");
+
+            CommandResult result = kiosk.SimulatePurchase("MILK-1L", 2, bus);
 
             Assert.True(result.IsSuccess);
-            Assert.Equal(4, shelf.Stock["MILK-1L"]);
-            Assert.Equal(1, sensor.TotalTransactions);
-            Assert.NotNull(result.CheckoutTelemetry);
-            Assert.Equal(1, result.CheckoutTelemetry!.Value);
-            Assert.Contains("ShelfStockSensor", result.Message);
-            Assert.Contains("CheckoutSensor", result.Message);
+            Assert.Null(result.ErrorMessage);
+            Assert.Contains("MILK-1L", result.ConfirmedState);
+            Assert.Equal(6, shelf.TotalItems);
+            Assert.Equal(6.0, shelf.Value);
+            Assert.Equal(1, checkout.TotalTransactions);
         }
 
         [Fact]
-        public void SimulatePurchase_BuildsPurchaseEventStructure()
+        public void SimulatePurchase_PublishesShelfAndCheckoutTelemetryToTheMessageBus()
         {
-            var (kiosk, _, _) = Create();
+            ShelfStockSensor shelf = CreateShelf("MILK-1L|30");
+            CheckoutSensor checkout = new CheckoutSensor(TempDataFile.MissingPath());
+            MessageBus bus = new MessageBus();
+            List<TelemetryPayload> received = ListenOn(bus);
+            KioskPurchaseSimulator kiosk = new KioskPurchaseSimulator(checkout, shelf);
 
-            KioskPurchaseResult result = kiosk.SimulatePurchase("MILK-1L", 2);
+            kiosk.SimulatePurchase("MILK-1L", 4, bus);
 
-            Assert.NotNull(result.Event);
-            Assert.Equal("MILK-1L", result.Event!.ItemId);
-            Assert.Equal(-2, result.Event.QuantityDelta);
-            Assert.Equal(KioskPurchaseSimulator.DefaultStationId, result.Event.StationId);
+            Assert.Equal(2, received.Count);
+            Assert.Equal(ShelfDeviceId, received[0].DeviceId);
+            Assert.Equal(26.0, received[0].Value);
+            Assert.Equal(CheckoutDeviceId, received[1].DeviceId);
+            Assert.Equal(1.0, received[1].Value);
         }
 
         [Fact]
-        public void SimulatePurchase_RaisesPurchaseCompletedForLogging()
+        public void SimulatePurchase_LowStock_PublishesCriticalShelfStatus()
         {
-            var (kiosk, _, _) = Create();
-            PurchaseEvent? logged = null;
-            kiosk.PurchaseCompleted += e => logged = e;
+            ShelfStockSensor shelf = CreateShelf("MILK-1L|12");
+            CheckoutSensor checkout = new CheckoutSensor(TempDataFile.MissingPath());
+            MessageBus bus = new MessageBus();
+            List<TelemetryPayload> received = ListenOn(bus);
+            KioskPurchaseSimulator kiosk = new KioskPurchaseSimulator(checkout, shelf);
 
-            kiosk.SimulatePurchase("MILK-1L");
+            kiosk.SimulatePurchase("MILK-1L", 5, bus);
 
-            Assert.NotNull(logged);
-            Assert.Equal("MILK-1L", logged!.ItemId);
+            Assert.Equal(7.0, received[0].Value);
+            Assert.Equal(DeviceStatus.Critical, received[0].Status);
         }
 
         [Fact]
-        public void SimulatePurchase_OutOfStock_ChangesNothing()
+        public void SimulatePurchase_NotEnoughStock_ChangesAndPublishesNothing()
         {
-            var (kiosk, sensor, shelf) = Create(milk: 0);
-            bool raised = false;
-            kiosk.PurchaseCompleted += _ => raised = true;
+            ShelfStockSensor shelf = CreateShelf("MILK-1L|1");
+            CheckoutSensor checkout = new CheckoutSensor(TempDataFile.MissingPath());
+            MessageBus bus = new MessageBus();
+            List<TelemetryPayload> received = ListenOn(bus);
+            KioskPurchaseSimulator kiosk = new KioskPurchaseSimulator(checkout, shelf);
 
-            KioskPurchaseResult result = kiosk.SimulatePurchase("MILK-1L");
+            CommandResult result = kiosk.SimulatePurchase("MILK-1L", 2, bus);
 
             Assert.False(result.IsSuccess);
-            Assert.Contains("Only 0 left", result.Message);
-            Assert.Equal(0, shelf.Stock["MILK-1L"]);
-            Assert.Equal(0, sensor.TotalTransactions);
-            Assert.False(raised);
+            Assert.NotNull(result.ErrorMessage);
+            Assert.Equal(1, shelf.TotalItems);
+            Assert.Equal(0, checkout.TotalTransactions);
+            Assert.Equal(0, received.Count);
+        }
+
+        [Fact]
+        public void SimulatePurchase_UnknownItem_IsRejected()
+        {
+            ShelfStockSensor shelf = CreateShelf("MILK-1L|5");
+            CheckoutSensor checkout = new CheckoutSensor(TempDataFile.MissingPath());
+            MessageBus bus = new MessageBus();
+            List<TelemetryPayload> received = ListenOn(bus);
+            KioskPurchaseSimulator kiosk = new KioskPurchaseSimulator(checkout, shelf);
+
+            CommandResult result = kiosk.SimulatePurchase("BREAD", 1, bus);
+
+            Assert.False(result.IsSuccess);
+            Assert.Contains("Unknown item", result.ErrorMessage);
+            Assert.Equal(5, shelf.TotalItems);
+            Assert.Equal(0, received.Count);
         }
 
         [Theory]
@@ -101,12 +117,16 @@ namespace SmartShop.Tests.Services
         [InlineData("   ")]
         public void SimulatePurchase_NoItem_IsRejected(string itemId)
         {
-            var (kiosk, sensor, _) = Create();
+            ShelfStockSensor shelf = CreateShelf("MILK-1L|5");
+            CheckoutSensor checkout = new CheckoutSensor(TempDataFile.MissingPath());
+            KioskPurchaseSimulator kiosk = new KioskPurchaseSimulator(checkout, shelf);
+            MessageBus bus = new();
 
-            KioskPurchaseResult result = kiosk.SimulatePurchase(itemId);
+            CommandResult result = kiosk.SimulatePurchase(itemId, 1, bus);
 
             Assert.False(result.IsSuccess);
-            Assert.Equal(0, sensor.TotalTransactions);
+            Assert.Equal(5, shelf.TotalItems);
+            Assert.Equal(0, checkout.TotalTransactions);
         }
 
         [Theory]
@@ -114,33 +134,44 @@ namespace SmartShop.Tests.Services
         [InlineData(-3)]
         public void SimulatePurchase_NonPositiveQuantity_IsRejected(int quantity)
         {
-            var (kiosk, _, shelf) = Create(milk: 5);
+            ShelfStockSensor shelf = CreateShelf("MILK-1L|5");
+            CheckoutSensor checkout = new CheckoutSensor(TempDataFile.MissingPath());
+            KioskPurchaseSimulator kiosk = new KioskPurchaseSimulator(checkout, shelf);
+            MessageBus bus = new();
 
-            KioskPurchaseResult result = kiosk.SimulatePurchase("MILK-1L", quantity);
+            CommandResult result = kiosk.SimulatePurchase("MILK-1L", quantity, bus);
 
             Assert.False(result.IsSuccess);
-            Assert.Equal(5, shelf.Stock["MILK-1L"]);
+            Assert.Equal(5, shelf.TotalItems);
+            Assert.Equal(0, checkout.TotalTransactions);
         }
 
         [Fact]
-        public void SimulatePurchase_UnknownItem_IsRejected()
+        public void KioskDoesNothingUntilSimulatePurchaseIsCalled()
         {
-            var (kiosk, _, _) = Create();
+            ShelfStockSensor shelf = CreateShelf("MILK-1L|5");
+            CheckoutSensor checkout = new CheckoutSensor(TempDataFile.MissingPath());
+            MessageBus bus = new MessageBus();
+            List<TelemetryPayload> received = ListenOn(bus);
+            KioskPurchaseSimulator kiosk = new KioskPurchaseSimulator(checkout, shelf);
 
-            KioskPurchaseResult result = kiosk.SimulatePurchase("BREAD");
+            Thread.Sleep(50);
+            shelf.ReadData();
 
-            Assert.False(result.IsSuccess);
-            Assert.Contains("Unknown item", result.Message);
+            Assert.Equal(5, shelf.TotalItems);
+            Assert.Equal(0, checkout.TotalTransactions);
+            Assert.Equal(0, received.Count);
         }
 
         [Fact]
         public void Constructor_NullDependencies_Throw()
         {
-            var sensor = new CheckoutSensor(TempDataFile.MissingPath());
-            var shelf = new FakeShelf();
+            ShelfStockSensor shelf = CreateShelf("MILK-1L|5");
+            CheckoutSensor checkout = new CheckoutSensor(TempDataFile.MissingPath());
+            MessageBus bus = new MessageBus();
 
+            Assert.Throws<ArgumentNullException>(() => new KioskPurchaseSimulator(checkout, null!));
             Assert.Throws<ArgumentNullException>(() => new KioskPurchaseSimulator(null!, shelf));
-            Assert.Throws<ArgumentNullException>(() => new KioskPurchaseSimulator(sensor, null!));
         }
     }
 }

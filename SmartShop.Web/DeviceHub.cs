@@ -1,6 +1,7 @@
 using SmartShop.Core;
 using SmartShop.Devices;
 using SmartShop.Models;
+using SmartShop.Services;
 
 namespace SmartShop.Web;
 
@@ -9,7 +10,7 @@ namespace SmartShop.Web;
 /// All telemetry reads and actuator commands flow through this hub instead of
 /// leaving mock state in the browser.
 /// </summary>
-public sealed class DeviceHub
+public sealed partial class DeviceHub
 {
     private readonly List<Device> _devices;
 
@@ -22,9 +23,7 @@ public sealed class DeviceHub
             new StoreTemperatureSensor(Data("store_temperature_sensor.txt")),
             new RefrigeratorTemperature(Data("refrigerator_temperature.txt")),
             new CheckoutSensor(Data("checkout_sensor.txt")),
-            new ShelfStockSensor(
-                Data("shelf_stock_sensor.txt"),
-                Data("shelf_items.txt")),
+            new ShelfStockSensor(Data("shelf_items.txt")),
             new OccupancySensor(Data("occupancy_sensor.txt")),
             new ShockSensor(Data("shock_sensor.txt")),
             new SmokeDetector(Data("smoke_detector.txt")),
@@ -34,6 +33,8 @@ public sealed class DeviceHub
             new EntranceLockController(),
             new AlarmController()
         };
+
+        StartLogging();
     }
 
     public IReadOnlyList<Device> Devices => _devices;
@@ -65,17 +66,20 @@ public sealed class DeviceHub
         {
             // Temperature advances inside GetTelemetry. Lock and alarm follow sensors.
             if (device is StoreTemperatureSensor or EntranceLockController or AlarmController)
-                continue;
+                { continue; }
             device.ReadData();
         }
 
         var temperature = Get<StoreTemperatureSensor>();
         var reading = temperature.GetTelemetry();
-        if (Mode != "Automatic") return;
+        if (Mode == "Automatic")
+        {
+            Get<EntranceLockController>().ApplyOccupancy(Get<OccupancySensor>().GetCurrentTelemetry());
+            Get<AlarmController>().ApplySmoke(Get<SmokeDetector>().GetCurrentTelemetry());
+            Get<VentilationController>().ApplyTemperature(reading, temperature.Thresholds);
+        }
 
-        Get<EntranceLockController>().ApplyOccupancy(Get<OccupancySensor>().GetTelemetry());
-        Get<AlarmController>().ApplySmoke(Get<SmokeDetector>().GetTelemetry());
-        Get<VentilationController>().ApplyTemperature(reading, temperature.Thresholds);
+        _devices.ForEach(Publish);
     }
 
     public IReadOnlyList<object> Snapshot() =>
@@ -88,6 +92,21 @@ public sealed class DeviceHub
 
     public CommandResult SendCommand(int deviceId, string requestedState, string adminUserId)
     {
+        var request = new CommandRequest(deviceId, requestedState, adminUserId);
+        var target = Find(deviceId) as Controller;
+        long? auditId = null;
+        TryLog(() => auditId = _logger?.StartAudit(request, target?.CurrentConfig.State));
+
+        CommandResult result = Execute(request);
+
+        if (auditId is long id) TryLog(() => _logger!.FinishAudit(id, result));
+        if (result.IsSuccess && target is not null) Publish(target);
+        return result;
+    }
+
+    private CommandResult Execute(CommandRequest request)
+    {
+        int deviceId = request.DeviceId;
         if (Find(deviceId) is not Controller controller)
         {
             return new CommandResult(false, string.Empty, "Selected device is not a controllable actuator.");
@@ -97,22 +116,22 @@ public sealed class DeviceHub
         if (Mode == "Automatic" && deviceId is (8 or 11 or 12))
             return new CommandResult(false, controller.CurrentConfig.State, "Switch to Manual first.");
 
-        return controller.SetConfig(new CommandRequest(deviceId, requestedState, adminUserId));
+        return controller.SetConfig(request);
     }
 
     public KioskPurchaseResult Purchase(string itemId, int stationId)
     {
-        var shelf = _devices.OfType<ShelfStockSensor>().First();
-        var checkout = _devices.OfType<CheckoutSensor>().First();
+        var checkout = Get<CheckoutSensor>();
+        var kiosk = new KioskPurchaseSimulator(checkout, Get<ShelfStockSensor>(), stationId);
 
-        if (!shelf.TryRemoveStock(itemId, 1, out string? errorMessage))
+        CommandResult result = kiosk.SimulatePurchase(itemId, 1, _bus);
+        if (!result.IsSuccess)
         {
-            return new KioskPurchaseResult(false, errorMessage ?? "Purchase was rejected.");
+            return new KioskPurchaseResult(false, result.ErrorMessage ?? "Purchase was rejected.");
         }
 
-        TelemetryPayload checkoutTelemetry = checkout.RecordTransaction();
         var purchaseEvent = new PurchaseEvent(itemId, -1, stationId);
-        return new KioskPurchaseResult(true, $"Purchased 1 unit of {itemId}.", purchaseEvent, checkoutTelemetry);
+        return new KioskPurchaseResult(true, $"Purchased 1 unit of {itemId}.", purchaseEvent, checkout.GetTelemetry());
     }
 
     public object Inventory() =>
