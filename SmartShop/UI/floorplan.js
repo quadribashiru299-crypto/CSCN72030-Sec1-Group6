@@ -6,7 +6,9 @@ const toast = document.getElementById('toast');
 const signOut = document.getElementById('signOut');
 if (signOut) signOut.addEventListener('click', () => { window.location.href = 'login.html'; });
 const markers = [...document.querySelectorAll('.marker')];
-let selected = '07';
+let selected = '08';
+let pending = false;
+let commandVersion = 0;
 let devicesById = new Map();
 
 const STATUS_CLASSES = ['ok', 'warn', 'crit'];
@@ -99,6 +101,19 @@ function render(id) {
   }
 
   if (device.className === 'CheckoutStationController' || device.className === 'EntranceLockController') {
+    const isCheckout = device.className === 'CheckoutStationController';
+    if (!isCheckout && detail.querySelector('.shop-door')) {
+      showEntrance(detail, device.available ? state : 'Unknown');
+      detail.querySelectorAll('[data-seg]').forEach(btn => {
+        const active = btn.dataset.seg === state;
+        btn.classList.toggle('is-on', active);
+        btn.setAttribute('aria-pressed', String(active));
+        btn.disabled = pending || active || !device.available;
+      });
+      detail.querySelector('.meta span').textContent = pending ? 'Waiting for confirmation…' :
+        'For manual control, select Manual on the dashboard.';
+      return;
+    }
     const options = device.className === 'CheckoutStationController' ? ['Open', 'Closed'] : ['Locked', 'Unlocked'];
     const buttons = options
       .map((option) => `<button class="seg-btn ${option === state ? 'is-on' : ''}" data-seg="${option}">${option}</button>`)
@@ -112,6 +127,26 @@ function render(id) {
     detail.querySelectorAll('[data-seg]').forEach((btn) => {
       btn.addEventListener('click', () => sendCommand(device.id, btn.dataset.seg));
     });
+    if (!isCheckout) showEntrance(detail, device.available ? state : "Unknown");
+    return;
+  }
+
+  // Retain the rotor and controls between polls to avoid restarting animation.
+  if ((device.id === 8 || device.id === 9) &&
+      detail.querySelector('.equipment-view')?.dataset.device === String(device.id)) {
+    showEquipment(detail, device);
+    detail.querySelector('.value strong').textContent = state;
+    detail.querySelector('.value span').textContent = percent + (device.id === 9 ? '% fan speed' : '% brightness');
+    const control = detail.querySelector('.slider');
+    if (!control.matches(':active')) {
+      control.value = percent;
+      control.style.background = 'linear-gradient(to right, var(--accent) '+percent+'%, var(--border) '+percent+'%)';
+    }
+    detail.querySelectorAll('[data-seg]').forEach(btn => btn.classList.toggle('is-on', btn.dataset.seg === state));
+    const toggle = detail.querySelector('#toggleOnOff');
+    if (toggle) toggle.textContent = state === 'On' ? 'Turn off' : 'Turn on';
+    detail.querySelector('.meta span').textContent = pending ? 'Waiting for confirmation…' :
+      'Since '+new Date(device.timestamp).toLocaleTimeString()+' · confirmed';
     return;
   }
 
@@ -129,6 +164,7 @@ function render(id) {
       <input class="slider" type="range" min="0" max="100" value="${percent}" aria-label="Fan speed" />
       <div class="meta"><span>Since ${new Date(device.timestamp).toLocaleTimeString()} · confirmed</span></div>`;
 
+    showEquipment(detail, device);
     const ventSlider = detail.querySelector('.slider');
     ventSlider.style.background = `linear-gradient(to right, var(--accent) ${percent}%, var(--border) ${percent}%)`;
     ventSlider.addEventListener('change', () => sendCommand(device.id, ventSlider.value));
@@ -146,15 +182,20 @@ function render(id) {
     <div class="meta"><span>Since ${new Date(device.timestamp).toLocaleTimeString()} · confirmed</span></div>
     <div class="row"><button class="btn ghost" id="toggleOnOff" type="button">Turn ${state === 'On' ? 'off' : 'on'}</button></div>`;
 
+  if (device.id === 8) showEquipment(detail, device);
   const slider = detail.querySelector('.slider');
   slider.style.background = `linear-gradient(to right, var(--accent) ${percent}%, var(--border) ${percent}%)`;
   slider.addEventListener('change', () => sendCommand(device.id, slider.value));
   detail.querySelector('#toggleOnOff').addEventListener('click', () => {
-    sendCommand(device.id, state === 'On' ? 'Off' : 'On');
+    const current = devicesById.get(device.id);
+    sendCommand(device.id, (current?.config?.state ?? current?.state) === 'On' ? 'Off' : 'On');
   });
 }
 
 async function sendCommand(deviceId, requestedState) {
+  if (pending) return;
+  pending = true;
+  commandVersion++;
   try {
     const response = await fetch('/api/command', {
       method: 'POST',
@@ -166,26 +207,49 @@ async function sendCommand(deviceId, requestedState) {
     if (!response.ok) throw new Error(result.errorMessage || 'Command was rejected.');
 
     showToast(`Device ${deviceId} set to ${result.confirmedState}.`);
-    await refreshDevices();
   } catch (error) {
     showToast(error.message);
+  } finally {
+    pending = false;
+    commandVersion++;
+    await refreshDevices();
   }
 }
 
 async function refreshDevices() {
+  const version = commandVersion;
   try {
     const response = await fetch('/api/devices', { cache: 'no-store' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
     const devices = await response.json();
+    // A command ran while this request was in flight: its answer may be stale.
+    if (version !== commandVersion || pending) return;
     devicesById = new Map(devices.map((device) => [device.id, device]));
+    paintStore(devicesById);
     paintMarkers();
     render(selected);
   } catch {
+    if (version !== commandVersion || pending) return;
     devicesById = new Map();
+    paintStore(devicesById);
     paintMarkers();
+    if ([8,9,11].includes(Number(selected))) render(selected);
   }
 }
 
+document.querySelector('#mapLight').onclick = () => {
+  const light = devicesById.get(8);
+  if (!light || pending) return;
+  select('08');
+  sendCommand(8, (light.config?.state ?? light.state)==='On'?'Off':'On');
+};
+document.querySelector('#mapDoor').onclick = () => {
+  const door = devicesById.get(11);
+  if (!door || pending) return;
+  select('11');
+  sendCommand(11, (door.config?.state ?? door.state)==='Locked'?'Unlocked':'Locked');
+};
+select('08');
 refreshDevices();
 setInterval(refreshDevices, 1000);
