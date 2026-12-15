@@ -267,7 +267,7 @@
     <aside class="log" aria-label="Event and audit log">
       <div class="log-head">
         <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6h14M5 12h14M5 18h9" /></svg>Event log</h2>
-        <span class="pill ok live"><i class="dot"></i>Streaming</span>
+        <span class="pill ok live" id="logStatus"><i class="dot"></i>Streaming</span>
       </div>
       <p class="muted small">Device events and administrator commands</p>
 
@@ -277,30 +277,12 @@
         <button class="tab" data-tab="commands" role="tab">Commands</button>
       </div>
 
-      <ul class="events" data-panel="all">
-        <li class="event crit"><span class="ico"></span><div><strong>Smoke detected</strong><em>Critical · ID 07 · 8.0% · Stockroom</em></div><time>14:32:06</time></li>
-        <li class="event warn"><span class="ico"></span><div><strong>Store temperature above limit</strong><em>Warning · ID 01 · 28.4 °C</em></div><time>14:31:58</time></li>
-        <li class="event cmd"><span class="ico"></span><div><strong>Ventilation turned on</strong><em>Command · ID 09 · Administrator</em></div><time>14:31:41</time></li>
-        <li class="event warn"><span class="ico"></span><div><strong>Shelf stock below threshold</strong><em>Warning · ID 04 · 12 count</em></div><time>14:31:22</time></li>
-        <li class="event cmd"><span class="ico"></span><div><strong>Entrance unlocked</strong><em>Command · ID 11 · Administrator</em></div><time>14:30:54</time></li>
-        <li class="event cmd"><span class="ico"></span><div><strong>Checkout station enabled</strong><em>Command · ID 10 · Administrator</em></div><time>14:30:18</time></li>
-        <li class="event info"><span class="ico"></span><div><strong>Sensor polling resumed</strong><em>System · 7 sensors reporting</em></div><time>14:29:52</time></li>
-      </ul>
+      <ul class="events" data-panel="all" aria-live="polite"></ul>
+      <ul class="events is-hidden" data-panel="alerts"></ul>
+      <ul class="events is-hidden" data-panel="commands"></ul>
+      <p class="muted small events-empty" id="eventsEmpty">Waiting for the first events…</p>
 
-      <ul class="events is-hidden" data-panel="alerts">
-        <li class="event crit"><span class="ico"></span><div><strong>Smoke detected</strong><em>Critical · ID 07 · 8.0% · Stockroom</em></div><time>14:32:06</time></li>
-        <li class="event warn"><span class="ico"></span><div><strong>Store temperature above limit</strong><em>Warning · ID 01 · 28.4 °C</em></div><time>14:31:58</time></li>
-        <li class="event warn"><span class="ico"></span><div><strong>Shelf stock below threshold</strong><em>Warning · ID 04 · 12 count</em></div><time>14:31:22</time></li>
-      </ul>
-
-      <ul class="events is-hidden" data-panel="commands">
-        <li class="event cmd"><span class="ico"></span><div><strong>Ventilation turned on</strong><em>SetConfig · ID 09 · Inactive → On · Confirmed</em></div><time>14:31:41</time></li>
-        <li class="event cmd"><span class="ico"></span><div><strong>Entrance unlocked</strong><em>SetConfig · ID 11 · Locked → Unlocked · Confirmed</em></div><time>14:30:54</time></li>
-        <li class="event cmd"><span class="ico"></span><div><strong>Checkout station enabled</strong><em>SetConfig · ID 10 · Closed → Open · Confirmed</em></div><time>14:30:18</time></li>
-        <li class="event reject"><span class="ico"></span><div><strong>Alarm change rejected</strong><em>Unauthenticated · ID 12 · Active → — · Rejected</em></div><time>13:58:02</time></li>
-      </ul>
-
-      <div class="log-foot"><span class="muted small">Showing 7 recent events</span><span class="muted small">Store time</span></div>
+      <div class="log-foot"><span class="muted small" id="logCount">Showing 0 recent events</span><span class="muted small">Store time</span></div>
     </aside>
   </div>
 </main>

@@ -13,6 +13,13 @@ namespace SmartShop.Web;
 public sealed partial class DeviceHub
 {
     private readonly List<Device> _devices;
+    private readonly Dictionary<int, (DeviceStatus Status, bool Available)> _lastSeen = new();
+
+    /// <summary>
+    /// Recent events for the dashboard's Event log (memory only). The SQLite
+    /// history is written by DeviceHub.Logging.cs.
+    /// </summary>
+    public EventFeed Events { get; } = new();
 
     public DeviceHub(string dataDirectory)
     {
@@ -58,6 +65,8 @@ public sealed partial class DeviceHub
             fan.SetConfig(new CommandRequest(fan.DeviceId, "Auto", "admin-01"));
         }
         Mode = mode;
+        Events.Add("system", "info", null, $"{mode} mode on",
+            automatic ? "System · lock, alarm and ventilation follow the sensors" : "System · administrator controls the devices");
     }
 
     public void Refresh()
@@ -82,6 +91,32 @@ public sealed partial class DeviceHub
         _devices.ForEach(Publish);
     }
 
+    /// <summary>
+    /// Adds a dashboard event for every sensor whose status or availability
+    /// changed since the last sample, so a steady reading appears once.
+    /// </summary>
+    public void RecordChanges()
+    {
+        foreach (Sensor sensor in _devices.OfType<Sensor>())
+        {
+            var now = (sensor.Status, sensor.IsDataAvailable);
+            bool first = !_lastSeen.TryGetValue(sensor.DeviceId, out var before);
+            _lastSeen[sensor.DeviceId] = now;
+            if (first && now.Status == DeviceStatus.Normal && now.IsDataAvailable) continue;
+            if (!first && before == now) continue;
+
+            string reading = sensor.Value is double v ? $"{v:0.##} {sensor.Unit}" : "no reading";
+            string id = $"ID {sensor.DeviceId:00}";
+            if (!now.IsDataAvailable)
+                Events.Add("alert", "warn", sensor.DeviceId, $"{sensor.DeviceName} unavailable", $"Data lost · {id}");
+            else if (now.Status == DeviceStatus.Normal)
+                Events.Add("system", "info", sensor.DeviceId, $"{sensor.DeviceName} back to normal", $"Normal · {id} · {reading}");
+            else
+                Events.Add("alert", now.Status == DeviceStatus.Critical ? "crit" : "warn", sensor.DeviceId,
+                    $"{sensor.DeviceName} {now.Status.ToString().ToLowerInvariant()}", $"{now.Status} · {id} · {reading}");
+        }
+    }
+
     public IReadOnlyList<object> Snapshot() =>
         _devices.OrderBy(device => device.DeviceId).Select(ToDto).ToList();
 
@@ -94,6 +129,7 @@ public sealed partial class DeviceHub
     {
         var request = new CommandRequest(deviceId, requestedState, adminUserId);
         var target = Find(deviceId) as Controller;
+        string? previous = target?.CurrentConfig.State;
         long? auditId = null;
         TryLog(() => auditId = _logger?.StartAudit(request, target?.CurrentConfig.State));
 
@@ -101,7 +137,21 @@ public sealed partial class DeviceHub
 
         if (auditId is long id) TryLog(() => _logger!.FinishAudit(id, result));
         if (result.IsSuccess && target is not null) Publish(target);
+        AddCommandEvent(request, target, previous, result);
         return result;
+    }
+
+    private void AddCommandEvent(CommandRequest request, Controller? target, string? previous, CommandResult result)
+    {
+        if (target is null) return;
+        string who = string.IsNullOrWhiteSpace(request.AdminUserId) ? "Unauthenticated" : request.AdminUserId;
+        string id = $"ID {request.DeviceId:00}";
+        if (result.IsSuccess)
+            Events.Add("command", "cmd", request.DeviceId, $"{target.DeviceName} set to {result.ConfirmedState}",
+                $"{who} · {id} · {previous} → {result.ConfirmedState} · Confirmed");
+        else
+            Events.Add("command", "reject", request.DeviceId, $"{target.DeviceName} change rejected",
+                $"{who} · {id} · {previous} → {request.RequestedState} · {result.ErrorMessage}");
     }
 
     private CommandResult Execute(CommandRequest request)
@@ -131,6 +181,7 @@ public sealed partial class DeviceHub
         }
 
         var purchaseEvent = new PurchaseEvent(itemId, -1, stationId);
+        Events.Add("system", "info", checkout.DeviceId, $"Kiosk purchase: {itemId}", $"Kiosk · station {stationId} · 1 unit");
         return new KioskPurchaseResult(true, $"Purchased 1 unit of {itemId}.", purchaseEvent, checkout.GetTelemetry());
     }
 

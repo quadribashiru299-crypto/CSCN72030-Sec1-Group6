@@ -89,6 +89,14 @@ app.MapGet("/api/kiosk/inventory", () =>
     }
 });
 
+app.MapGet("/api/events", (int? limit) =>
+{
+    lock (gate)
+    {
+        return Results.Ok(hub.Events.Recent(limit ?? 50));
+    }
+});
+
 app.MapGet("/api/restock-alerts", () =>
 {
     lock (gate)
@@ -128,6 +136,7 @@ app.MapGet("/api/entrance-lock", () =>
 
 // Only the timer advances the simulation, regardless of browser count.
 hub.Refresh();
+hub.RecordChanges();
 using var clock = new PeriodicTimer(TimeSpan.FromSeconds(3));
 var sampling = SampleAsync();
 try
@@ -146,7 +155,7 @@ async Task SampleAsync()
     {
         while (await clock.WaitForNextTickAsync())
         {
-            lock (gate) { hub.Refresh(); }
+            lock (gate) { hub.Refresh(); hub.RecordChanges(); }
         }
     }
     catch (Exception ex)
