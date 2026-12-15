@@ -1,6 +1,7 @@
 using SmartShop.Core;
 using SmartShop.Devices;
 using SmartShop.Models;
+using SmartShop.Storage;
 
 namespace SmartShop.Web;
 
@@ -12,9 +13,15 @@ namespace SmartShop.Web;
 public sealed class DeviceHub
 {
     private readonly List<Device> _devices;
+    private readonly Logger? _logger;
+    private readonly Dictionary<int, (DeviceStatus Status, bool Available)> _lastSeen = new();
 
-    public DeviceHub(string dataDirectory)
+    /// <summary>Recent events shown in the dashboard's Event log.</summary>
+    public EventFeed Events { get; } = new();
+
+    public DeviceHub(string dataDirectory, Logger? logger = null)
     {
+        _logger = logger;
         string Data(string fileName) => Path.Combine(dataDirectory, fileName);
 
         _devices = new List<Device>
@@ -57,6 +64,8 @@ public sealed class DeviceHub
             fan.SetConfig(new CommandRequest(fan.DeviceId, "Auto", "admin-01"));
         }
         Mode = mode;
+        Events.Add("system", "info", null, $"{mode} mode on",
+            automatic ? "System · lock, alarm and ventilation follow the sensors" : "System · administrator controls the devices");
     }
 
     public void Refresh()
@@ -78,6 +87,41 @@ public sealed class DeviceHub
         Get<VentilationController>().ApplyTemperature(reading, temperature.Thresholds);
     }
 
+    /// <summary>
+    /// Logs every sensor whose status or availability changed since the last
+    /// sample. Called after each Refresh, so a steady reading is logged once.
+    /// </summary>
+    public void RecordChanges()
+    {
+        foreach (Sensor sensor in _devices.OfType<Sensor>())
+        {
+            var now = (sensor.Status, sensor.IsDataAvailable);
+            bool first = !_lastSeen.TryGetValue(sensor.DeviceId, out var before);
+            _lastSeen[sensor.DeviceId] = now;
+            if (first && now.Status == DeviceStatus.Normal && now.IsDataAvailable) continue;
+            if (!first && before == now) continue;
+
+            string reading = sensor.Value is double v ? $"{v:0.##} {sensor.Unit}" : "no reading";
+            string id = $"ID {sensor.DeviceId:00}";
+            if (!now.IsDataAvailable)
+                Events.Add("alert", "warn", sensor.DeviceId, $"{sensor.DeviceName} unavailable", $"Data lost · {id}");
+            else if (now.Status == DeviceStatus.Normal)
+                Events.Add("system", "info", sensor.DeviceId, $"{sensor.DeviceName} back to normal", $"Normal · {id} · {reading}");
+            else
+                Events.Add("alert", now.Status == DeviceStatus.Critical ? "crit" : "warn", sensor.DeviceId,
+                    $"{sensor.DeviceName} {now.Status.ToString().ToLowerInvariant()}", $"{now.Status} · {id} · {reading}");
+
+            Save(() => _logger?.SaveEvent(sensor.GetTelemetry(), $"Status changed to {now.Status}"));
+        }
+    }
+
+    // Logging must never stop the dashboard: a database problem is reported, not thrown.
+    private void Save(Action write)
+    {
+        try { write(); }
+        catch (Exception ex) { Events.Add("system", "warn", null, "Could not save to database", $"System · {ex.Message}"); }
+    }
+
     public IReadOnlyList<object> Snapshot() =>
         _devices.OrderBy(device => device.DeviceId).Select(ToDto).ToList();
 
@@ -93,11 +137,26 @@ public sealed class DeviceHub
             return new CommandResult(false, string.Empty, "Selected device is not a controllable actuator.");
         }
 
-        // Match the dashboard's locked devices. HVAC retains its own override.
-        if (Mode == "Automatic" && deviceId is (8 or 11 or 12))
-            return new CommandResult(false, controller.CurrentConfig.State, "Switch to Manual first.");
+        var request = new CommandRequest(deviceId, requestedState, adminUserId);
+        string previous = controller.CurrentConfig.State;
+        long? auditId = null;
+        Save(() => auditId = _logger?.StartAudit(request, previous));
 
-        return controller.SetConfig(new CommandRequest(deviceId, requestedState, adminUserId));
+        // Match the dashboard's locked devices. HVAC retains its own override.
+        CommandResult result = Mode == "Automatic" && deviceId is (8 or 11 or 12)
+            ? new CommandResult(false, previous, "Switch to Manual first.")
+            : controller.SetConfig(request);
+
+        if (auditId is long id) Save(() => _logger!.FinishAudit(id, result));
+
+        string who = string.IsNullOrWhiteSpace(adminUserId) ? "Unauthenticated" : adminUserId;
+        if (result.IsSuccess)
+            Events.Add("command", "cmd", deviceId, $"{controller.DeviceName} set to {result.ConfirmedState}",
+                $"{who} · ID {deviceId:00} · {previous} → {result.ConfirmedState} · Confirmed");
+        else
+            Events.Add("command", "reject", deviceId, $"{controller.DeviceName} change rejected",
+                $"{who} · ID {deviceId:00} · {previous} → {requestedState} · {result.ErrorMessage}");
+        return result;
     }
 
     public KioskPurchaseResult Purchase(string itemId, int stationId)
@@ -111,6 +170,7 @@ public sealed class DeviceHub
         }
 
         TelemetryPayload checkoutTelemetry = checkout.RecordTransaction();
+        Events.Add("system", "info", checkout.DeviceId, $"Kiosk purchase: {itemId}", $"Kiosk · station {stationId} · 1 unit");
         var purchaseEvent = new PurchaseEvent(itemId, -1, stationId);
         return new KioskPurchaseResult(true, $"Purchased 1 unit of {itemId}.", purchaseEvent, checkoutTelemetry);
     }

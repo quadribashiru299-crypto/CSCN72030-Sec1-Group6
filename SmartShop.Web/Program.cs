@@ -16,7 +16,17 @@ app.UseDefaultFiles(defaultFiles);
 app.UseStaticFiles(new StaticFileOptions { FileProvider = uiFiles });
 
 var dataDirectory = Path.Combine(smartShopDir, "Data");
-var hub = new DeviceHub(dataDirectory);
+// SQLite history (EventLog + AuditTrail). The dashboard still runs if the database can't open.
+SmartShop.Storage.Logger? logger = null;
+try
+{
+    logger = new SmartShop.Storage.Logger(Path.Combine(app.Environment.ContentRootPath, "smartshop.db"));
+}
+catch (Exception ex)
+{
+    app.Logger.LogWarning(ex, "SQLite logging is off");
+}
+var hub = new DeviceHub(dataDirectory, logger);
 var gate = new object();
 
 app.MapGet("/api/control-mode", () =>
@@ -89,6 +99,14 @@ app.MapGet("/api/kiosk/inventory", () =>
     }
 });
 
+app.MapGet("/api/events", (int? limit) =>
+{
+    lock (gate)
+    {
+        return Results.Ok(hub.Events.Recent(limit ?? 50));
+    }
+});
+
 app.MapGet("/api/restock-alerts", () =>
 {
     lock (gate)
@@ -128,6 +146,7 @@ app.MapGet("/api/entrance-lock", () =>
 
 // Only the timer advances the simulation, regardless of browser count.
 hub.Refresh();
+hub.RecordChanges();
 using var clock = new PeriodicTimer(TimeSpan.FromSeconds(10));
 var sampling = SampleAsync();
 try
@@ -146,7 +165,7 @@ async Task SampleAsync()
     {
         while (await clock.WaitForNextTickAsync())
         {
-            lock (gate) { hub.Refresh(); }
+            lock (gate) { hub.Refresh(); hub.RecordChanges(); }
         }
     }
     catch (Exception ex)

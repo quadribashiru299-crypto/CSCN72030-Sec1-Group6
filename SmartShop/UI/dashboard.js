@@ -386,6 +386,66 @@ refreshControlMode();
 refreshDevices();
 setInterval(refreshDevices, 1000);
 
+// --- event log ------------------------------------------------------------
+// Real events from /api/events (newest first). Restock items stay on top.
+let logFailures = 0;
+
+function eventItem(entry) {
+  const li = document.createElement('li');
+  li.className = `event ${entry.level}`;
+  const time = new Date(entry.timestamp).toLocaleTimeString();
+  li.innerHTML = `
+    <span class="ico"></span>
+    <div>
+      <strong>${escapeHtml(entry.title)}</strong>
+      <em>${escapeHtml(entry.detail)}</em>
+    </div>
+    <time>${time}</time>`;
+  return li;
+}
+
+function fillLogPanel(name, entries) {
+  const panel = $(`.events[data-panel="${name}"]`);
+  if (!panel) return;
+  panel.querySelectorAll('.event:not(.restock-event)').forEach((el) => el.remove());
+  const fragment = document.createDocumentFragment();
+  entries.forEach((entry) => fragment.append(eventItem(entry)));
+  panel.append(fragment);
+}
+
+function setLogStatus(online) {
+  const pill = $('#logStatus');
+  if (!pill) return;
+  pill.className = `pill ${online ? 'ok' : 'unavail'} live`;
+  pill.innerHTML = `<i class="dot"></i>${online ? 'Streaming' : 'Offline'}`;
+}
+
+async function refreshEvents() {
+  try {
+    const response = await fetch('/api/events?limit=50', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const entries = await response.json();
+
+    fillLogPanel('all', entries);
+    fillLogPanel('alerts', entries.filter((e) => e.kind === 'alert'));
+    fillLogPanel('commands', entries.filter((e) => e.kind === 'command'));
+
+    const count = entries.length + restockAlerts.length;
+    $('#logCount').textContent = `Showing ${count} recent event${count === 1 ? '' : 's'}`;
+    $('#eventsEmpty').hidden = count > 0;
+    $('#eventsEmpty').textContent = 'No events yet. Changes and commands will appear here.';
+    setLogStatus(true);
+    logFailures = 0;
+  } catch (error) {
+    setLogStatus(false);
+    // One toast when the log goes offline, not one per second.
+    if (++logFailures === 1) showToast(`Cannot load event log: ${error.message}`, true);
+  }
+}
+
+refreshEvents();
+setInterval(refreshEvents, 1000);
+
 // --- restock alarms -------------------------------------------------------
 function restockEventItem(alert) {
   const li = document.createElement('li');
