@@ -50,9 +50,28 @@
       </div>
     </div>
 
+    <div class="scene-controls">
+      <button id="mapLight" disabled>Lights on</button>
+      <button id="mapDoor" disabled>Unlock door</button>
+      <span id="sceneStatus">Connecting…</span>
+    </div>
     <div class="map-wrap">
       <img class="map-img" src="floorplan-ref.png" alt="Oblique isometric layout of the SmartShop store" />
       <svg class="map-overlay" viewBox="0 0 1942 1214" role="img" aria-label="Device marker overlay">
+        <g id="storeScene" pointer-events="none">
+          <g transform="translate(1671 432) scale(1 .61)"><circle r="28" fill="#153643" stroke="#bacbd1" stroke-width="3"/><g class="mapRotor"><path transform="rotate(0)" d="M-3 -3Q-18 -15 -6 -24Q5 -27 13 -19Q5 -16 3 -3Z" fill="#a6e3e6"/><path transform="rotate(72)" d="M-3 -3Q-18 -15 -6 -24Q5 -27 13 -19Q5 -16 3 -3Z" fill="#a6e3e6"/><path transform="rotate(144)" d="M-3 -3Q-18 -15 -6 -24Q5 -27 13 -19Q5 -16 3 -3Z" fill="#a6e3e6"/><path transform="rotate(216)" d="M-3 -3Q-18 -15 -6 -24Q5 -27 13 -19Q5 -16 3 -3Z" fill="#a6e3e6"/><path transform="rotate(288)" d="M-3 -3Q-18 -15 -6 -24Q5 -27 13 -19Q5 -16 3 -3Z" fill="#a6e3e6"/></g><circle r="5" fill="#f3fcfd"/></g><g transform="translate(1758 473) scale(1 .61)"><circle r="28" fill="#153643" stroke="#bacbd1" stroke-width="3"/><g class="mapRotor"><path transform="rotate(0)" d="M-3 -3Q-18 -15 -6 -24Q5 -27 13 -19Q5 -16 3 -3Z" fill="#a6e3e6"/><path transform="rotate(72)" d="M-3 -3Q-18 -15 -6 -24Q5 -27 13 -19Q5 -16 3 -3Z" fill="#a6e3e6"/><path transform="rotate(144)" d="M-3 -3Q-18 -15 -6 -24Q5 -27 13 -19Q5 -16 3 -3Z" fill="#a6e3e6"/><path transform="rotate(216)" d="M-3 -3Q-18 -15 -6 -24Q5 -27 13 -19Q5 -16 3 -3Z" fill="#a6e3e6"/><path transform="rotate(288)" d="M-3 -3Q-18 -15 -6 -24Q5 -27 13 -19Q5 -16 3 -3Z" fill="#a6e3e6"/></g><circle r="5" fill="#f3fcfd"/></g>
+          <g id="doorAssembly" transform="matrix(1 .48 0 1 724 990)" visibility="hidden">
+            <rect width="84" height="92" fill="#152c39"/>
+            <path d="M0 92V72L33 53H51L84 72V92Z" fill="#a6bbc0"/>
+            <path d="M0 92L33 53M84 92L51 53M0 76H84" stroke="#728d98" fill="none" stroke-width="2"/>
+            <path d="M0 0H84V92H0Z" fill="none" stroke="#445865" stroke-width="5"/>
+            <g id="leftGlass"><rect width="42" height="92" fill="#a7d9e8" stroke="#344d5d" stroke-width="3"/>
+              <path d="M3 57L38 13V30L3 74Z" fill="#e9ffff"/><rect x="33" y="38" width="5" height="20" rx="2" fill="#20445a"/></g>
+            <g id="rightGlass"><rect x="42" width="42" height="92" fill="#a7d9e8" stroke="#344d5d" stroke-width="3"/>
+              <path d="M46 57L81 13V30L46 74Z" fill="#e9ffff"/><rect x="46" y="38" width="5" height="20" rx="2" fill="#20445a"/></g>
+          </g>
+          <rect id="mapShade" width="1942" height="1214" fill="black" opacity="0"/>
+        </g>
         <g class="marker" data-id="01" transform="translate(700,660)"><circle r="22" /><text>01</text><title>StoreTemperatureSensor</title></g>
         <g class="marker" data-id="02" transform="translate(465,470)"><circle r="22" /><text>02</text><title>RefrigeratorTemperature</title></g>
         <g class="marker" data-id="03" transform="translate(610,770)"><circle r="22" /><text>03</text><title>CheckoutSensor</title></g>
@@ -61,16 +80,15 @@
         <g class="marker" data-id="06" transform="translate(1200,500)"><circle r="22" /><text>06</text><title>ShockSensor</title></g>
         <g class="marker" data-id="07" transform="translate(1240,300)"><circle r="22" /><text>07</text><title>SmokeDetector</title></g>
         <g class="marker" data-id="08" transform="translate(1010,320)"><circle r="22" /><text>08</text><title>LightingController</title></g>
-        <g class="marker" data-id="09" transform="translate(1700,470)"><circle r="22" /><text>09</text><title>VentilationController</title></g>
+        <g class="marker" data-id="09" transform="translate(1700,540)"><circle r="22" /><text>09</text><title>VentilationController</title></g>
         <g class="marker" data-id="10" transform="translate(730,820)"><circle r="22" /><text>10</text><title>CheckoutStationController</title></g>
-        <g class="marker" data-id="11" transform="translate(805,1010)"><circle r="22" /><text>11</text><title>EntranceLockController</title></g>
+        <g class="marker" data-id="11" transform="translate(897,1134)"><circle r="22" /><text>11</text><title>EntranceLockController</title></g>
         <g class="marker" data-id="12" transform="translate(770,875)"><circle r="22" /><text>12</text><title>AlarmController</title></g>
       </svg>
     </div>
 
     <p class="muted small plan-note">
-      Oblique isometric layout. Marker colour follows device status —
-      07 is Critical (pulsing), 01 and 04 are Warning.
+      Choose Manual on the dashboard to control lights and doors. Select 08 for brightness, 09 for fan speed or 11 for the entrance.
     </p>
   </section>
 
@@ -87,6 +105,9 @@
 
 <div class="toast" id="toast" role="status" hidden></div>
 
+<script src="equipment.js"></script>
+<script src="entrance.js"></script>
+<script src="scene.js"></script>
 <script src="floorplan.js"></script>
 </body>
 </html>

@@ -257,6 +257,8 @@ function paintActuator(tile, device) {
   const state = config.state ?? device.state ?? 'Unknown';
   const percent = config.value ?? device.value ?? 0;
 
+  if (device.id === 8 || device.id === 9) showEquipment(tile, device);
+  if (device.id === 11) showEntrance(tile, device.available ? state : 'Unknown');
   if ($('.act-state', tile)) {
     const pill = $('.act-state .pill', tile);
     const strong = $('.act-state strong', tile);
@@ -412,6 +414,12 @@ async function refreshDevices() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     applySnapshot(await response.json());
   } catch (error) {
+    for (const id of [8,9]) {
+      const host = tileFor(id);
+      if (host) showEquipment(host, {id, available:false});
+    }
+    const entrance = tileFor(11);
+    if (entrance) showEntrance(entrance, 'Unknown');
     previousWarnings.clear();
     devicesReady = false;
     paintNotifications();
