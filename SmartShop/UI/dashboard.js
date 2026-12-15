@@ -24,7 +24,7 @@ function updateDeviceAlerts(devices) {
     warnings.add(device.id);
     if (!urgent && !previousWarnings.has(device.id)) continue;
     const name = device.name.replace(/([a-z])([A-Z])/g, '$1 $2');
-    active.push({ urgent, label: name + ' · Reading out of range' });
+    active.push({ urgent, label: name + ' · Reading out of range', deviceId: device.id });
   }
   previousWarnings = warnings;
   activeDevices = active;
@@ -34,7 +34,7 @@ function paintNotifications() {
   const rows = activeDevices.slice();
   for (const item of restockAlerts) {
     if (!['Critical', 'Warning'].includes(item.level)) continue;
-    rows.push({ urgent: item.level === 'Critical', label: 'Restock ' + item.name });
+    rows.push({ urgent: item.level === 'Critical', label: 'Restock ' + item.name, restock: true });
   }
   rows.sort((a,b) => Number(b.urgent) - Number(a.urgent) || a.label.localeCompare(b.label));
   const key = JSON.stringify([devicesReady, stockReady, rows]);
@@ -52,11 +52,48 @@ function paintNotifications() {
   const lines = rows.map(row => {
     const li = document.createElement('li');
     if (row.urgent) li.className = 'urgent';
-    li.textContent = (row.urgent ? 'Critical · ' : 'Warning · ') + row.label;
+    // Each alert is a button that jumps to what it is about.
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = (row.urgent ? 'Critical · ' : 'Warning · ') + row.label;
+    button.title = row.restock ? 'Open Inventory Management' : 'Show this device';
+    button.addEventListener('click', () => goToAlert(row));
+    li.append(button);
     return li;
   });
   list.replaceChildren(...lines);
   lastNoticeKey = key;
+}
+
+// Clicking an alert closes the panel, scrolls to the device tile (or opens
+// Inventory Management for a restock alert) and highlights it briefly.
+function goToAlert(row) {
+  const panel = $('#liveAlerts');
+  if (panel && panel.hidePopover) panel.hidePopover();
+
+  let target;
+  if (row.restock) {
+    target = $('#stockPanel');
+    if (target) target.open = true;
+  } else {
+    target = tileFor(row.deviceId);
+  }
+  if (!target) return;
+
+  // Clear a search filter that might be hiding the tile.
+  const searchBox = $('#deviceSearch');
+  if (searchBox && searchBox.value) {
+    searchBox.value = '';
+    searchBox.dispatchEvent(new Event('input'));
+  }
+
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  target.classList.remove('alert-focus');
+  void target.offsetWidth; // restart the highlight if clicked twice
+  target.classList.add('alert-focus');
+  setTimeout(() => target.classList.remove('alert-focus'), 2200);
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
 }
 
 let baseWarnings = 0;
