@@ -14,6 +14,12 @@
 #noticeList { list-style:none; margin:0; padding:0 }
 #noticeList li { padding:10px 12px; margin-top:10px; background:var(--panel-2); border-left:4px solid #ed9800; border-radius:6px; overflow-wrap:anywhere }
 #noticeList li.urgent { border-color:#ef4444 }
+#noticeList li button { all:unset; display:block; width:100%; cursor:pointer; box-sizing:border-box }
+#noticeList li:hover { filter:brightness(.96) }
+#noticeList li button:focus-visible { outline:2px solid var(--accent); outline-offset:6px; border-radius:4px }
+.alert-focus { outline:3px solid var(--accent); outline-offset:3px; transition:outline-color .3s }
+@media (prefers-reduced-motion: no-preference) { .alert-focus { animation:alertPulse .7s ease-in-out 2 } }
+@keyframes alertPulse { 50% { outline-offset:7px } }
 #noticeState { margin:10px 0 0; font-size:14px }
 </style>
 <style>
