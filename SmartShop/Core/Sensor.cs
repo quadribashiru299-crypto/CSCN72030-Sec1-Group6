@@ -102,6 +102,15 @@ namespace SmartShop.Core
             ClassifyStatus();
         }
 
+        /// <summary>Returns the current values without reading new data.</summary>
+        public TelemetryPayload GetCurrentTelemetry()
+        {
+            return new TelemetryPayload(DeviceId, Value, Unit, Status, IsDataAvailable)
+            {
+                Timestamp = LastUpdated
+            };
+        }
+
         /// <summary>
         /// Every sensor knows how to build its own telemetry: when a simulation
         /// file is configured the payload always carries the next reading, so no
@@ -111,7 +120,7 @@ namespace SmartShop.Core
         {
             if (SimulationFilePath is not null)
             {
-                ReadData();
+                this.ReadData();
             }
 
             return new TelemetryPayload(DeviceId, Value, Unit, Status, IsDataAvailable)

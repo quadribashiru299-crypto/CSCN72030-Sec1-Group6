@@ -13,7 +13,7 @@ public sealed class RestockTests : IDisposable
     public RestockTests()
     {
         File.WriteAllLines(file, new[] { "BREAD|0", "APPLE|6" });
-        shelf = new ShelfStockSensor(file, file);
+        shelf = new ShelfStockSensor(file);
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 using SmartShop.Core;
 using SmartShop.Devices;
 using SmartShop.Models;
-using SmartShop.Storage;
+using SmartShop.Services;
 
 namespace SmartShop.Web;
 
@@ -10,18 +10,19 @@ namespace SmartShop.Web;
 /// All telemetry reads and actuator commands flow through this hub instead of
 /// leaving mock state in the browser.
 /// </summary>
-public sealed class DeviceHub
+public sealed partial class DeviceHub
 {
     private readonly List<Device> _devices;
-    private readonly Logger? _logger;
     private readonly Dictionary<int, (DeviceStatus Status, bool Available)> _lastSeen = new();
 
-    /// <summary>Recent events shown in the dashboard's Event log.</summary>
+    /// <summary>
+    /// Recent events for the dashboard's Event log (memory only). The SQLite
+    /// history is written by DeviceHub.Logging.cs.
+    /// </summary>
     public EventFeed Events { get; } = new();
 
-    public DeviceHub(string dataDirectory, Logger? logger = null)
+    public DeviceHub(string dataDirectory)
     {
-        _logger = logger;
         string Data(string fileName) => Path.Combine(dataDirectory, fileName);
 
         _devices = new List<Device>
@@ -29,9 +30,7 @@ public sealed class DeviceHub
             new StoreTemperatureSensor(Data("store_temperature_sensor.txt")),
             new RefrigeratorTemperature(Data("refrigerator_temperature.txt")),
             new CheckoutSensor(Data("checkout_sensor.txt")),
-            new ShelfStockSensor(
-                Data("shelf_stock_sensor.txt"),
-                Data("shelf_items.txt")),
+            new ShelfStockSensor(Data("shelf_items.txt")),
             new OccupancySensor(Data("occupancy_sensor.txt")),
             new ShockSensor(Data("shock_sensor.txt")),
             new SmokeDetector(Data("smoke_detector.txt")),
@@ -41,6 +40,8 @@ public sealed class DeviceHub
             new EntranceLockController(),
             new AlarmController()
         };
+
+        StartLogging();
     }
 
     public IReadOnlyList<Device> Devices => _devices;
@@ -74,22 +75,25 @@ public sealed class DeviceHub
         {
             // Temperature advances inside GetTelemetry. Lock and alarm follow sensors.
             if (device is StoreTemperatureSensor or EntranceLockController or AlarmController)
-                continue;
+                { continue; }
             device.ReadData();
         }
 
         var temperature = Get<StoreTemperatureSensor>();
         var reading = temperature.GetTelemetry();
-        if (Mode != "Automatic") return;
+        if (Mode == "Automatic")
+        {
+            Get<EntranceLockController>().ApplyOccupancy(Get<OccupancySensor>().GetCurrentTelemetry());
+            Get<AlarmController>().ApplySmoke(Get<SmokeDetector>().GetCurrentTelemetry());
+            Get<VentilationController>().ApplyTemperature(reading, temperature.Thresholds);
+        }
 
-        Get<EntranceLockController>().ApplyOccupancy(Get<OccupancySensor>().GetTelemetry());
-        Get<AlarmController>().ApplySmoke(Get<SmokeDetector>().GetTelemetry());
-        Get<VentilationController>().ApplyTemperature(reading, temperature.Thresholds);
+        _devices.ForEach(Publish);
     }
 
     /// <summary>
-    /// Logs every sensor whose status or availability changed since the last
-    /// sample. Called after each Refresh, so a steady reading is logged once.
+    /// Adds a dashboard event for every sensor whose status or availability
+    /// changed since the last sample, so a steady reading appears once.
     /// </summary>
     public void RecordChanges()
     {
@@ -110,16 +114,7 @@ public sealed class DeviceHub
             else
                 Events.Add("alert", now.Status == DeviceStatus.Critical ? "crit" : "warn", sensor.DeviceId,
                     $"{sensor.DeviceName} {now.Status.ToString().ToLowerInvariant()}", $"{now.Status} · {id} · {reading}");
-
-            Save(() => _logger?.SaveEvent(sensor.GetTelemetry(), $"Status changed to {now.Status}"));
         }
-    }
-
-    // Logging must never stop the dashboard: a database problem is reported, not thrown.
-    private void Save(Action write)
-    {
-        try { write(); }
-        catch (Exception ex) { Events.Add("system", "warn", null, "Could not save to database", $"System · {ex.Message}"); }
     }
 
     public IReadOnlyList<object> Snapshot() =>
@@ -132,47 +127,62 @@ public sealed class DeviceHub
 
     public CommandResult SendCommand(int deviceId, string requestedState, string adminUserId)
     {
+        var request = new CommandRequest(deviceId, requestedState, adminUserId);
+        var target = Find(deviceId) as Controller;
+        string? previous = target?.CurrentConfig.State;
+        long? auditId = null;
+        TryLog(() => auditId = _logger?.StartAudit(request, target?.CurrentConfig.State));
+
+        CommandResult result = Execute(request);
+
+        if (auditId is long id) TryLog(() => _logger!.FinishAudit(id, result));
+        if (result.IsSuccess && target is not null) Publish(target);
+        AddCommandEvent(request, target, previous, result);
+        return result;
+    }
+
+    private void AddCommandEvent(CommandRequest request, Controller? target, string? previous, CommandResult result)
+    {
+        if (target is null) return;
+        string who = string.IsNullOrWhiteSpace(request.AdminUserId) ? "Unauthenticated" : request.AdminUserId;
+        string id = $"ID {request.DeviceId:00}";
+        if (result.IsSuccess)
+            Events.Add("command", "cmd", request.DeviceId, $"{target.DeviceName} set to {result.ConfirmedState}",
+                $"{who} · {id} · {previous} → {result.ConfirmedState} · Confirmed");
+        else
+            Events.Add("command", "reject", request.DeviceId, $"{target.DeviceName} change rejected",
+                $"{who} · {id} · {previous} → {request.RequestedState} · {result.ErrorMessage}");
+    }
+
+    private CommandResult Execute(CommandRequest request)
+    {
+        int deviceId = request.DeviceId;
         if (Find(deviceId) is not Controller controller)
         {
             return new CommandResult(false, string.Empty, "Selected device is not a controllable actuator.");
         }
 
-        var request = new CommandRequest(deviceId, requestedState, adminUserId);
-        string previous = controller.CurrentConfig.State;
-        long? auditId = null;
-        Save(() => auditId = _logger?.StartAudit(request, previous));
-
         // Match the dashboard's locked devices. HVAC retains its own override.
-        CommandResult result = Mode == "Automatic" && deviceId is (8 or 11 or 12)
-            ? new CommandResult(false, previous, "Switch to Manual first.")
-            : controller.SetConfig(request);
+        if (Mode == "Automatic" && deviceId is (8 or 11 or 12))
+            return new CommandResult(false, controller.CurrentConfig.State, "Switch to Manual first.");
 
-        if (auditId is long id) Save(() => _logger!.FinishAudit(id, result));
-
-        string who = string.IsNullOrWhiteSpace(adminUserId) ? "Unauthenticated" : adminUserId;
-        if (result.IsSuccess)
-            Events.Add("command", "cmd", deviceId, $"{controller.DeviceName} set to {result.ConfirmedState}",
-                $"{who} · ID {deviceId:00} · {previous} → {result.ConfirmedState} · Confirmed");
-        else
-            Events.Add("command", "reject", deviceId, $"{controller.DeviceName} change rejected",
-                $"{who} · ID {deviceId:00} · {previous} → {requestedState} · {result.ErrorMessage}");
-        return result;
+        return controller.SetConfig(request);
     }
 
     public KioskPurchaseResult Purchase(string itemId, int stationId)
     {
-        var shelf = _devices.OfType<ShelfStockSensor>().First();
-        var checkout = _devices.OfType<CheckoutSensor>().First();
+        var checkout = Get<CheckoutSensor>();
+        var kiosk = new KioskPurchaseSimulator(checkout, Get<ShelfStockSensor>(), stationId);
 
-        if (!shelf.TryRemoveStock(itemId, 1, out string? errorMessage))
+        CommandResult result = kiosk.SimulatePurchase(itemId, 1, _bus);
+        if (!result.IsSuccess)
         {
-            return new KioskPurchaseResult(false, errorMessage ?? "Purchase was rejected.");
+            return new KioskPurchaseResult(false, result.ErrorMessage ?? "Purchase was rejected.");
         }
 
-        TelemetryPayload checkoutTelemetry = checkout.RecordTransaction();
-        Events.Add("system", "info", checkout.DeviceId, $"Kiosk purchase: {itemId}", $"Kiosk · station {stationId} · 1 unit");
         var purchaseEvent = new PurchaseEvent(itemId, -1, stationId);
-        return new KioskPurchaseResult(true, $"Purchased 1 unit of {itemId}.", purchaseEvent, checkoutTelemetry);
+        Events.Add("system", "info", checkout.DeviceId, $"Kiosk purchase: {itemId}", $"Kiosk · station {stationId} · 1 unit");
+        return new KioskPurchaseResult(true, $"Purchased 1 unit of {itemId}.", purchaseEvent, checkout.GetTelemetry());
     }
 
     public object Inventory() =>

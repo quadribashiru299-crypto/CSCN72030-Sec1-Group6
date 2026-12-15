@@ -98,18 +98,17 @@ namespace SmartShop.Devices
                 .ToList();
         }
 
+        // Starting inventory, one itemId|quantity per line (Data/shelf_items.txt) - only for the initial state
         public ShelfStockSensor(
-            string dataFilePath,
-            string? itemsFilePath = null,
+            string startingInventoryPath,
             int deviceId = DefaultDeviceId,
             ThresholdConfig? thresholds = null)
         {
-            if (dataFilePath is null)
+            if (startingInventoryPath is null)
             {
-                throw new ArgumentNullException(nameof(dataFilePath));
+                throw new ArgumentNullException(nameof(startingInventoryPath));
             }
 
-            SimulationFilePath = dataFilePath;
             DeviceId = deviceId;
             DeviceName = "Shelf Stock Level";
             Unit = DefaultUnit;
@@ -122,9 +121,9 @@ namespace SmartShop.Devices
             IsDataAvailable = false;
             Status = DeviceStatus.Warning;
 
-            if (itemsFilePath is not null)
+            if (startingInventoryPath is not null)
             {
-                LoadItems(itemsFilePath);
+                LoadItems(startingInventoryPath);
 
                 if (_items.Count > 0)
                 {

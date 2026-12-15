@@ -16,17 +16,7 @@ app.UseDefaultFiles(defaultFiles);
 app.UseStaticFiles(new StaticFileOptions { FileProvider = uiFiles });
 
 var dataDirectory = Path.Combine(smartShopDir, "Data");
-// SQLite history (EventLog + AuditTrail). The dashboard still runs if the database can't open.
-SmartShop.Storage.Logger? logger = null;
-try
-{
-    logger = new SmartShop.Storage.Logger(Path.Combine(app.Environment.ContentRootPath, "smartshop.db"));
-}
-catch (Exception ex)
-{
-    app.Logger.LogWarning(ex, "SQLite logging is off");
-}
-var hub = new DeviceHub(dataDirectory, logger);
+var hub = new DeviceHub(dataDirectory);
 var gate = new object();
 
 app.MapGet("/api/control-mode", () =>
@@ -84,7 +74,7 @@ app.MapPost("/api/restock", (RestockRequest request) =>
 {
     lock (gate)
     {
-        if (!shelf.TryRestock(request.ItemId, request.Quantity, out var error))
+        if (!hub.Restock(request.ItemId, request.Quantity, out var error))
             return Results.BadRequest(new { message = error });
 
         return Results.Ok(new { stock = shelf.GetInventory()[request.ItemId!] });
@@ -147,7 +137,7 @@ app.MapGet("/api/entrance-lock", () =>
 // Only the timer advances the simulation, regardless of browser count.
 hub.Refresh();
 hub.RecordChanges();
-using var clock = new PeriodicTimer(TimeSpan.FromSeconds(10));
+using var clock = new PeriodicTimer(TimeSpan.FromSeconds(3));
 var sampling = SampleAsync();
 try
 {
@@ -181,6 +171,5 @@ internal record ModeRequest(string? Mode);
 internal record CommandRequestDto(int DeviceId, string? RequestedState, string? AdminUserId);
 
 internal record PurchaseRequestDto(string? ItemId, int StationId);
-
 
 internal record RestockRequest(string? ItemId, int Quantity);

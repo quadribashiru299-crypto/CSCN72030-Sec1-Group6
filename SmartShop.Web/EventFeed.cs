@@ -8,7 +8,7 @@ public sealed record LogEntry(
 
 /// <summary>
 /// Keeps the most recent events in memory for the dashboard. The full history
-/// is also written to SQLite by <see cref="SmartShop.Storage.Logger"/>.
+/// is written to SQLite separately, in DeviceHub.Logging.cs.
 /// </summary>
 public sealed class EventFeed
 {
