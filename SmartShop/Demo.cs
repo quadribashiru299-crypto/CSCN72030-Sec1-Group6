@@ -130,6 +130,8 @@ namespace SmartShop
                     // {
                     //     device.ReadData();
                     // }
+                    if (device is CheckoutSensor) //the only sensor without readData
+                        { device.ReadData(); }
                     Console.WriteLine(device.GetType().Name);
                     messageBus.Publish(device.GetTelemetry());
                 }
