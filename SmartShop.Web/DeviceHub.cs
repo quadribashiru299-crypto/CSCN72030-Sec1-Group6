@@ -21,6 +21,16 @@ public sealed partial class DeviceHub
     /// </summary>
     public EventFeed Events { get; } = new();
 
+    /// <summary>
+    /// Administrator IDs allowed to command devices. The login screen is still
+    /// front-end only (T23), so the server checks the ID instead of accepting
+    /// any non-empty string.
+    /// </summary>
+    public static readonly IReadOnlySet<string> AdminIds = new HashSet<string> { "admin-01" };
+
+    public static bool IsAdmin(string? adminUserId) =>
+        adminUserId is not null && AdminIds.Contains(adminUserId.Trim());
+
     public DeviceHub(string dataDirectory)
     {
         string Data(string fileName) => Path.Combine(dataDirectory, fileName);
@@ -127,6 +137,8 @@ public sealed partial class DeviceHub
 
     public CommandResult SendCommand(int deviceId, string requestedState, string adminUserId)
     {
+        // The schema records signed-out attempts as 'Unauthenticated'.
+        if (string.IsNullOrWhiteSpace(adminUserId)) adminUserId = "Unauthenticated";
         var request = new CommandRequest(deviceId, requestedState, adminUserId);
         var target = Find(deviceId) as Controller;
         string? previous = target?.CurrentConfig.State;
@@ -162,11 +174,48 @@ public sealed partial class DeviceHub
             return new CommandResult(false, string.Empty, "Selected device is not a controllable actuator.");
         }
 
+        if (!IsAdmin(request.AdminUserId))
+            return new CommandResult(false, controller.CurrentConfig.State, "Administrator sign-in required.");
+
         // Match the dashboard's locked devices. HVAC retains its own override.
         if (Mode == "Automatic" && deviceId is (8 or 11 or 12))
             return new CommandResult(false, controller.CurrentConfig.State, "Switch to Manual first.");
 
         return controller.SetConfig(request);
+    }
+
+    /// <summary>
+    /// Hands the checkout lane back to its simulation file after an admin
+    /// override. Same admin check, audit (DeviceHub.Logging.cs) and Event log
+    /// entry as a command.
+    /// </summary>
+    public CommandResult ResumeCheckout(string adminUserId)
+    {
+        if (string.IsNullOrWhiteSpace(adminUserId)) adminUserId = "Unauthenticated";
+        var station = Get<CheckoutStationController>();
+        string previous = station.CurrentConfig.State;
+        var request = new CommandRequest(station.DeviceId, "Resume simulation", adminUserId);
+        long? auditId = null;
+        TryLog(() => auditId = _logger?.StartAudit(request, previous));
+
+        CommandResult result;
+        if (!IsAdmin(adminUserId))
+        {
+            result = new CommandResult(false, previous, "Administrator sign-in required.");
+        }
+        else
+        {
+            station.ResumeSimulation();
+            station.ReadData();
+            result = new CommandResult(true, station.CurrentConfig.State);
+            Publish(station);
+        }
+
+        if (auditId is long id) TryLog(() => _logger!.FinishAudit(id, result));
+        Events.Add("command", result.IsSuccess ? "cmd" : "reject", station.DeviceId,
+            result.IsSuccess ? $"{station.DeviceName} following simulation again" : $"{station.DeviceName} resume rejected",
+            $"{adminUserId} · ID {station.DeviceId:00} · {(result.IsSuccess ? $"now {result.ConfirmedState}" : result.ErrorMessage)}");
+        return result;
     }
 
     public KioskPurchaseResult Purchase(string itemId, int stationId)
@@ -219,6 +268,7 @@ public sealed partial class DeviceHub
             available = device.IsDataAvailable,
             timestamp = device.LastUpdated,
             state = controller?.CurrentConfig.State,
+            manualOverride = (device as CheckoutStationController)?.IsManualOverride,
             config = controller is null
                 ? null
                 : new { state = controller.CurrentConfig.State, value = controller.CurrentConfig.Value }

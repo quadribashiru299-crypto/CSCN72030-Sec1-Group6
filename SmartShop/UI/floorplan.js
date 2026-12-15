@@ -116,17 +116,27 @@ function render(id) {
     }
     const options = device.className === 'CheckoutStationController' ? ['Open', 'Closed'] : ['Locked', 'Unlocked'];
     const buttons = options
-      .map((option) => `<button class="seg-btn ${option === state ? 'is-on' : ''}" data-seg="${option}">${option}</button>`)
+      .map((option) => `<button class="seg-btn ${option === state ? 'is-on' : ''}" data-seg="${option}"
+        aria-pressed="${option === state}" ${pending || option === state ? 'disabled' : ''}>${option}</button>`)
       .join('');
+
+    // Checkout lane: say whether it follows the simulation file or an admin override.
+    const source = !isCheckout ? '' : device.manualOverride
+      ? `<p class="hint">Manual override: the simulation file is paused for this lane.</p>
+         <div class="row"><button class="btn ghost" type="button" data-action="resume" ${pending ? 'disabled' : ''}>Resume simulation</button></div>`
+      : '<p class="hint">Following the simulation file. Choosing a state takes manual control.</p>';
 
     detail.innerHTML = `
       <h2>${device.className}</h2>
       <span class="id">ID ${id}</span>
-      <div class="seg" role="group">${buttons}</div>
-      <div class="meta"><span>Since ${new Date(device.timestamp).toLocaleTimeString()} · confirmed</span></div>`;
+      <div class="seg" role="group" aria-label="${isCheckout ? 'Set checkout lane' : 'Entrance lock'}">${buttons}</div>
+      ${source}
+      <div class="meta"><span>${pending ? 'Waiting for confirmation…' : `Since ${new Date(device.timestamp).toLocaleTimeString()} · confirmed`}</span></div>`;
     detail.querySelectorAll('[data-seg]').forEach((btn) => {
       btn.addEventListener('click', () => sendCommand(device.id, btn.dataset.seg));
     });
+    const resume = detail.querySelector('[data-action="resume"]');
+    if (resume) resume.addEventListener('click', resumeCheckout);
     if (!isCheckout) showEntrance(detail, device.available ? state : "Unknown");
     return;
   }
@@ -192,21 +202,39 @@ function render(id) {
   });
 }
 
-async function sendCommand(deviceId, requestedState) {
+// TODO(T23 login): use the signed-in administrator's ID once login is server-side.
+const ADMIN_USER_ID = 'admin-01';
+
+function sendCommand(deviceId, requestedState) {
+  return runAdminAction('/api/command',
+    { deviceId, requestedState, adminUserId: ADMIN_USER_ID },
+    (result) => `Device ${deviceId} set to ${result.confirmedState}.`);
+}
+
+function resumeCheckout() {
+  return runAdminAction('/api/checkout-station/resume',
+    { adminUserId: ADMIN_USER_ID },
+    (result) => `Checkout lane follows the simulation again (${result.confirmedState}).`);
+}
+
+// One admin action at a time; the panel shows "Waiting for confirmation…" and
+// reloads afterwards so it shows the state the device actually confirmed.
+async function runAdminAction(path, body, successMessage) {
   if (pending) return;
   pending = true;
   commandVersion++;
+  if (selected === '10') render(selected);
   try {
-    const response = await fetch('/api/command', {
+    const response = await fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId, requestedState, adminUserId: 'admin-01' })
+      body: JSON.stringify(body)
     });
 
     const result = await response.json();
-    if (!response.ok) throw new Error(result.errorMessage || 'Command was rejected.');
+    if (!response.ok) throw new Error(result.errorMessage || 'Command was rejected. The state is unchanged.');
 
-    showToast(`Device ${deviceId} set to ${result.confirmedState}.`);
+    showToast(successMessage(result));
   } catch (error) {
     showToast(error.message);
   } finally {
